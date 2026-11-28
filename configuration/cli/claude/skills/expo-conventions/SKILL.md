@@ -269,6 +269,20 @@ after, reach for `(x?.length ?? 0) > 0` — never the implicit
 `!!x?.length`. (`x?.length === 0` is fine for the empty check — equality
 tolerates `undefined` where relational operators don't.)
 
+## `??` for defaults; `||` only for empty values
+
+Fall back with nullish coalescing — `account.nickname ?? "Friend"` —
+when the missing case is `null` or `undefined`. `??` replaces only
+those two; `||` also replaces `""`, `0`, and `false`, which silently
+discards real values.
+
+`??` does not replace an empty string. When an empty string is the case
+that should fall back, `||` is the right operator:
+
+```
+title: nameOnAccount || startOfAddress
+```
+
 ## `.at()` over bracket indexing
 
 Read array elements with `.at(index)`, never `array[index]` —
