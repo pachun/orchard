@@ -12,6 +12,12 @@
 # keeps it on this machine with no limit. A license key lifts the cloud
 # limit, and an unlicensed machine is asked for one (prompts.sh).
 #
+# Phrases it should know and mishearings it should correct live in
+# vocabulary.csv, in the format `superwhisper vocab export` writes, and
+# are imported on every run. Importing only adds, and adding a row that
+# is already known changes nothing, so a correction made here reaches
+# every machine without disturbing what a machine learned on its own.
+#
 # The package's own per-user setup script is written for Omarchy's shell
 # and stops at the first Omarchy command, so the steps that matter are
 # done here instead.
@@ -95,6 +101,10 @@ glow_along_the_window_while_listening() {
   superwhisper audio set recordingIndicatorStyle '"edgeGlow"' >/dev/null
 }
 
+learn_our_phrases_and_corrections() {
+  superwhisper vocab import "$HERE/vocabulary.csv" >/dev/null
+}
+
 a_license_key_was_entered() {
   [ -n "${SUPERWHISPER_LICENSE_KEY:-}" ]
 }
@@ -133,6 +143,7 @@ wait_until_it_answers
 if "$is_first_setup"; then
   glow_along_the_window_while_listening
 fi
+learn_our_phrases_and_corrections
 if a_license_key_was_entered && ! is_licensed; then
   lift_the_cloud_word_limit
 fi
