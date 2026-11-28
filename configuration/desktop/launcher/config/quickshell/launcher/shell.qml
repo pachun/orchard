@@ -39,6 +39,8 @@ ShellRoot {
   readonly property int padding: 8
   readonly property int cornerRadius: 10
   readonly property int borderWidth: 2
+  readonly property int significantDigitsInAnAnswer: 12
+  readonly property string calculatorGlyph: "\ue538"
 
   FileView {
     path: Quickshell.shellDir + "/colors.json"
@@ -119,9 +121,74 @@ ShellRoot {
     return 50 - at
   }
 
+  // What the typed text comes to when all of it is arithmetic: + - * / ^
+  // and parentheses. Empty for anything else, and for a number on its own.
+  function arithmeticAnswer(text) {
+    var typed = String(text || "").trim()
+    var tokens = typed.match(/\d*\.?\d+|\S/g) || []
+    var next = 0
+
+    function take(token) {
+      var found = tokens[next] === token
+      if (found) next += 1
+      return found
+    }
+
+    function operand() {
+      var value = NaN
+      if (take("(")) {
+        value = sum()
+        if (!take(")")) value = NaN
+      } else if (take("-")) {
+        value = -power()
+      } else if (/^\d*\.?\d+$/.test(tokens[next])) {
+        value = parseFloat(tokens[next])
+        next += 1
+      }
+      return value
+    }
+
+    function power() {
+      var base = operand()
+      return take("^") ? Math.pow(base, power()) : base
+    }
+
+    function product() {
+      var value = power()
+      var moreToMultiply = true
+      while (moreToMultiply) {
+        if (take("*")) value *= power()
+        else if (take("/")) value /= power()
+        else moreToMultiply = false
+      }
+      return value
+    }
+
+    function sum() {
+      var value = product()
+      var moreToAdd = true
+      while (moreToAdd) {
+        if (take("+")) value += product()
+        else if (take("-")) value -= product()
+        else moreToAdd = false
+      }
+      return value
+    }
+
+    var value = sum()
+    var everythingTypedWasArithmetic = next === tokens.length
+    var answer = everythingTypedWasArithmetic && isFinite(value)
+      ? String(parseFloat(value.toPrecision(significantDigitsInAnAnswer)))
+      : ""
+    return answer === typed ? "" : answer
+  }
+
   function search(text) {
     var query = String(text || "").trim().toLowerCase()
-    if (!query) {
+    var answer = arithmeticAnswer(query)
+    if (answer) {
+      results = [{ name: "= " + answer, icon: calculatorGlyph, answer: answer }]
+    } else if (!query) {
       results = entries
     } else {
       var ranked = []
@@ -157,9 +224,12 @@ ShellRoot {
 
   function launchSelected() {
     if (selectedIndex < 0 || selectedIndex >= results.length) return
+    var answer = String(results[selectedIndex].answer || "")
     var command = String(results[selectedIndex].command || "")
     close()
-    if (command)
+    if (answer)
+      Quickshell.execDetached(["wl-copy", "--", answer])
+    else if (command)
       Quickshell.execDetached(["sh", "-c", 'PATH="$HOME/.local/bin:$PATH"; exec ' + command])
   }
 
@@ -269,7 +339,11 @@ ShellRoot {
         // Ctrl+L open, the same reflex as moving through a list in nvim.
         Keys.onPressed: function(event) {
           var ctrl = event.modifiers & Qt.ControlModifier
-          if (event.key === Qt.Key_Escape) {
+          var cmd = event.modifiers & Qt.MetaModifier
+          if (cmd && event.key === Qt.Key_A) {
+            searchField.selectAll()
+            event.accepted = true
+          } else if (event.key === Qt.Key_Escape) {
             root.close()
             event.accepted = true
           } else if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier)) || (ctrl && event.key === Qt.Key_J)) {
