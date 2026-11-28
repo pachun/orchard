@@ -339,6 +339,21 @@ sentence — then use those words. If the sentence is "the
 previously entered answers", the name is
 `previouslyEnteredAnswers`.
 
+Don't stop at the first sentence. Say it several ways, as if
+explaining it to a friend — "I'd say it this way. No, this way.
+No, this way." — and write the candidates down. Look at them
+together, pick the clearest, then make that one as brief as it
+can get without losing any clarity. If shortening it costs
+clarity, keep the long form: brevity is what gets sacrificed.
+
+The first phrasing is often a compression of a thought only the
+author had. `opacityOfTabsNotShowing` came from "the tabs whose
+list isn't the one showing", but read cold it says the tabs are
+hidden. Set beside "tabs that aren't selected", the better name
+is obvious: `opacityOfUnselectedTabs`. Comparing candidates is
+what exposes that; a lone first draft never looks wrong to the
+person who wrote it.
+
 Resist padding a name with engineer-y suffixes — `Source`,
 `Data`, `Value`/`Values`, `Object`, `Info`, `Manager`, `Helper`
 — when the plain phrase already says it. The suffix adds
