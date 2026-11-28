@@ -1,0 +1,11 @@
+{
+  "icon": "",
+  "command": "omawrite",
+  "aliases": [
+    "notes",
+    "write",
+    "markdown",
+    "writing",
+    "document"
+  ]
+}
