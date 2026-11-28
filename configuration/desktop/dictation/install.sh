@@ -9,7 +9,8 @@
 # builds it from that repository's recipe and system-update keeps it
 # current. Speech goes to Superwhisper's cloud by default, free up to a
 # word limit counted over 30 days; `superwhisper models select offline`
-# keeps it on this machine with no limit.
+# keeps it on this machine with no limit. A license key lifts the cloud
+# limit, and an unlicensed machine is asked for one (prompts.sh).
 #
 # The package's own per-user setup script is written for Omarchy's shell
 # and stops at the first Omarchy command, so the steps that matter are
@@ -31,6 +32,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFERENCES="${XDG_CONFIG_HOME:-$HOME/.config}/superwhisper/preferences.json"
 INSTALLED_APP=/opt/superwhisper
 WHERE_THE_APP_LOOKS_FOR_ITSELF="${XDG_DATA_HOME:-$HOME/.local/share}/superwhisper/app/current"
+
+source "$HERE/prompts.sh"
 
 bash "$TOOLS/install-packages.sh" \
   python python-gobject python-cairo gtk4 gtk4-layer-shell at-spi2-core \
@@ -92,6 +95,32 @@ glow_along_the_window_while_listening() {
   superwhisper audio set recordingIndicatorStyle '"edgeGlow"' >/dev/null
 }
 
+a_license_key_was_entered() {
+  [ -n "${SUPERWHISPER_LICENSE_KEY:-}" ]
+}
+
+is_licensed() {
+  local license
+  license="$(superwhisper license status 2>/dev/null)" || return 1
+  [[ "$license" == *'"state":'* && "$license" != *'"state": "unlicensed"'* ]]
+}
+
+# Activation is confirmed with Superwhisper's servers, so the answer can
+# trail the command. A key that is refused must not stop the rest of the
+# setup: dictation still works on the free allowance.
+lift_the_cloud_word_limit() {
+  printf '%s' "$SUPERWHISPER_LICENSE_KEY" | superwhisper license activate >/dev/null 2>&1 || true
+  local attempts_left=100
+  until is_licensed; do
+    attempts_left=$((attempts_left - 1))
+    if [ "$attempts_left" -eq 0 ]; then
+      echo "dictation: the license key was not accepted; see superwhisper license status" >&2
+      return 0
+    fi
+    sleep 0.1
+  done
+}
+
 point_the_app_at_the_installed_package
 if has_never_run_here; then
   is_first_setup=true
@@ -103,6 +132,9 @@ start_listening_for_dictation
 wait_until_it_answers
 if "$is_first_setup"; then
   glow_along_the_window_while_listening
+fi
+if a_license_key_was_entered && ! is_licensed; then
+  lift_the_cloud_word_limit
 fi
 
 bash "$TOOLS/link.sh" "$HERE/bin" "$HOME/.local/bin"
