@@ -1,1 +1,48 @@
-# Omawrite is built exactly as Omarchy's recipe describes.
+# Omawrite is built as Omarchy's recipe describes, with its caret changed:
+# it blinks, and it stays on the page. As shipped it is a still line that
+# goes missing after a file is opened or the page is scrolled, until the
+# next scroll.
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+  patch -p1 <<'BLINKING_CARET'
+--- a/src/Main.qml
++++ b/src/Main.qml
+@@ -692,8 +692,36 @@
+                 // first frame). Fall back to Qt's scalable renderer there.
+                 renderType: Screen.devicePixelRatio % 1 === 0 ? TextEdit.NativeRendering : TextEdit.QtRendering
+                 cursorDelegate: Rectangle {
++                    id: caret
+                     width: 1
+                     color: win.textColor
++
++                    Timer {
++                        id: blink
++                        readonly property int phasesInOneFlash: 2
++                        interval: Qt.styleHints.cursorFlashTime / phasesInOneFlash
++                        running: editor.cursorVisible && interval > 0
++                        repeat: true
++                        onTriggered: caret.opacity = caret.opacity > 0 ? 0 : 1
++                        onRunningChanged: caret.opacity = 1
++                    }
++
++                    // Qt hides this item when the page scrolls while the
++                    // caret is unfocused or out of view, and shows it again
++                    // only on the next scroll:
++                    // https://github.com/qt/qtdeclarative/blob/dev/src/quick/items/qquicktextedit.cpp
++                    // (QQuickTextEditPrivate::transformChanged)
++                    Connections {
++                        target: editor
++                        function onCursorVisibleChanged() {
++                            caret.visible = editor.cursorVisible;
++                        }
++                        function onCursorPositionChanged() {
++                            caret.visible = editor.cursorVisible;
++                            caret.opacity = 1;
++                            blink.restart();
++                        }
++                    }
+                 }
+                 onCursorRectangleChanged: editorFlick.ensureCursorVisible()
+                 onCursorPositionChanged: backend.setCaretPosition(cursorPosition)
+BLINKING_CARET
+}
