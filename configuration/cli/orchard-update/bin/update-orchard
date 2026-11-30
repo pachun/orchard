@@ -6,7 +6,7 @@
 #   update-orchard pending        what is not applied yet, one per line
 #   update-orchard mark-applied   record that everything checked out is applied
 #
-# Pulling is not the same as applying. tools/sync_orchard.py fast-forwards
+# Pulling is not the same as applying. tools/sync_orchard.rb fast-forwards
 # other machines the moment a change is pushed, so a checkout is often
 # current while its new features have never been installed. What counts
 # is therefore the last commit whose features were applied, recorded in

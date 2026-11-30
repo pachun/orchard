@@ -155,7 +155,7 @@ dotfiles automatically — just remember to commit.
 
 - **Synchronize Orchard after a successful push.** When you finish an
   authorized Orchard change and push it successfully, run
-  `python tools/sync_orchard.py` from that checkout before calling the
+  `ruby tools/sync_orchard.rb` from that checkout before calling the
   work complete. Nick's private machine list includes the Framework
   and XPS; both should receive the pushed change when online on the
   tailnet. The command uses fast-forward pulls, preserves local work,

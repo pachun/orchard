@@ -268,7 +268,7 @@ attribution anywhere. Only commit when asked. Report git state only
 after running `git status` in the same turn.
 
 After successfully pushing finished, authorized changes, run
-`python tools/sync_orchard.py`. It reads the private machine list at
+`ruby tools/sync_orchard.rb`. It reads the private machine list at
 `~/.config/orchard-private/orchard-machines.json` and fast-forwards online
 tailnet checkouts to include the pushed commit. Nick authorizes these
 follow-up pulls on the Framework and XPS. Preserve dirty checkouts and
