@@ -15,8 +15,8 @@
 # everything time-dependent (which sun event is next, whether it's night for
 # the glyph) is worked out afresh from the clock, so an overnight cache does
 # not spend the next day saying "sunrise tomorrow". A replay older than the
-# refresh interval says how old it is in the tooltip, and the bar shows "--"
-# only when there has never been a fetch. A NetworkManager dispatcher
+# refresh interval says how old it is in the tooltip, and the bar shows a
+# struck-through cloud only when there has never been a fetch. A NetworkManager dispatcher
 # (99-waybar-weather-refresh) sends SIGRTMIN+9 to waybar on interface up so
 # the next refresh happens within seconds of reconnect rather than up to 10
 # minutes later.
@@ -26,19 +26,38 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/waybar-weather.fields"
 mkdir -p "$(dirname "$CACHE")"
 refresh_seconds=600
 
+# wttr.in answers its own outages with a sentence of prose ("weather data
+# source not available"), so a reading counts only when it has the shape of
+# one: a temperature and two clock times.
+is_a_weather_reading() {
+    local condition temp sunrise sunset clock_time='^[0-9]{2}:[0-9]{2}:[0-9]{2}$'
+    IFS='|' read -r condition temp sunrise sunset <<<"$1"
+    [[ $temp == *°* && $sunrise =~ $clock_time && $sunset =~ $clock_time ]]
+}
+
+show() {
+    local glyph=$1 tooltip=$2 text
+    text=$(printf '<span rise="-1200">%s</span>' "$glyph")
+    jq -cn --arg text "$text" --arg tooltip "$tooltip" '{text: $text, tooltip: $tooltip}'
+}
+
 now=$(date +%s)
 fetched_at=$now
-raw=$(curl -s --max-time 5 'https://wttr.in/?u&format=%C|%t|%S|%s' 2>/dev/null || true)
+raw=$(curl -sf --max-time 5 'https://wttr.in/?u&format=%C|%t|%S|%s' 2>/dev/null || true)
 
-if [ -z "$raw" ] || echo "$raw" | grep -qiE 'unknown|error|<html'; then
+if is_a_weather_reading "$raw"; then
+    printf '%s|%s\n' "$fetched_at" "$raw" > "$CACHE"
+else
+    cached_reading=''
     if [ -s "$CACHE" ]; then
-        IFS='|' read -r fetched_at raw < "$CACHE"
-    else
-        printf '%s\n' '{"text": "--"}'
+        IFS='|' read -r fetched_at cached_reading < "$CACHE"
+    fi
+    if ! is_a_weather_reading "$cached_reading"; then
+        cloud_slash=$'\ue1b6'
+        show "$cloud_slash" 'Weather unavailable'
         exit 0
     fi
-else
-    printf '%s|%s\n' "$fetched_at" "$raw" > "$CACHE"
+    raw=$cached_reading
 fi
 
 IFS='|' read -r condition temp sunrise sunset <<<"$raw"
@@ -124,5 +143,4 @@ fi
 # down; -1200 centers the glyph against the clock beside it. The custom
 # module needs markup=pango (set in config.jsonc).
 tooltip="$temp${tooltip:+ · $tooltip}"
-text=$(printf '<span rise="-1200">%s</span>' "$icon")
-jq -cn --arg text "$text" --arg tooltip "$tooltip" '{text: $text, tooltip: $tooltip}'
+show "$icon" "$tooltip"
