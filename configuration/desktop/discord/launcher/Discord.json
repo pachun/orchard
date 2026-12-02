@@ -1,0 +1,7 @@
+{
+  "icon": "",
+  "command": "focus-or-launch discord discord",
+  "aliases": [
+    "chat"
+  ]
+}
