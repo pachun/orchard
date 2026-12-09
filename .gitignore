@@ -9,9 +9,10 @@ configuration/cli/claude/config/skills/
 
 # The /orchard skill ships with the repo. The global git ignore drops all of
 # .claude/ because it's usually per-repo state (settings.local.json,
-# history); this lets skills/ through and keeps the rest out.
+# history); this lets project guidance and skills/ through and keeps the rest out.
 !.claude/
 .claude/*
+!.claude/CLAUDE.md
 !.claude/skills/
 
 !.agents/

@@ -13,6 +13,7 @@
 #     installs the CDM and registers it with Chromium and Firefox.
 #   gnome-keyring — Secret Service backend chromium uses for password
 #     storage. Installed (and unlocked at login) by the keyring feature.
+#   ruby — applies browser permissions to existing profiles.
 #
 # Extension force-install: chromium reads JSON files under
 # /etc/chromium/policies/managed/ on every startup and installs
@@ -38,6 +39,8 @@
 # once, when it creates a profile — so this reaches a fresh install and
 # leaves an existing profile's choice alone. The package ships no such
 # file, so pacman never touches it.
+# Automatic picture-in-picture is blocked in new profiles and applied to
+# existing profiles by disable-auto-picture-in-picture.rb after Chromium exits.
 # Idempotent.
 set -euo pipefail
 TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
@@ -47,7 +50,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 bash "$HERE/../keyring/install.sh"
 
-packages=(chromium)
+packages=(chromium ruby)
 if is_apple_silicon; then
   packages+=(widevine)
 fi
@@ -81,6 +84,9 @@ sudo ln -sfn "$HOME/.config/orchard-themes/active/chromium.json" \
 INITIAL_PREFERENCES="/usr/lib/chromium/initial_preferences"
 sudo tee "$INITIAL_PREFERENCES" >/dev/null <<'EOF'
 {
+  "profile": {
+    "default_content_setting_values": { "auto_picture_in_picture": 2 }
+  },
   "vertical_tabs": {
     "enabled": true,
     "collapsed_state": true
@@ -89,3 +95,5 @@ sudo tee "$INITIAL_PREFERENCES" >/dev/null <<'EOF'
   "everything_menu": { "pinned_to_tabstrip": false }
 }
 EOF
+
+ruby "$HERE/disable-auto-picture-in-picture.rb"
