@@ -35,6 +35,7 @@ ShellRoot {
   readonly property int panelWidth: 560
   readonly property int rowHeight: 44
   readonly property int rowsShown: 8
+  readonly property int rowsPerPage: rowsShown / 2
   readonly property int fieldHeight: 60
   readonly property int padding: 8
   readonly property int cornerRadius: 10
@@ -222,6 +223,14 @@ ShellRoot {
     Qt.callLater(function() { list.positionViewAtIndex(selectedIndex, ListView.Contain) })
   }
 
+  // Half of what is on screen, as Ctrl+D and Ctrl+U move in vim, and
+  // stopping at the ends where the arrow keys wrap around.
+  function page(direction) {
+    if (results.length === 0) return
+    selectedIndex = Math.max(0, Math.min(results.length - 1, selectedIndex + direction * rowsPerPage))
+    Qt.callLater(function() { list.positionViewAtIndex(selectedIndex, ListView.Contain) })
+  }
+
   function launchSelected() {
     if (selectedIndex < 0 || selectedIndex >= results.length) return
     var answer = String(results[selectedIndex].answer || "")
@@ -351,6 +360,12 @@ ShellRoot {
             event.accepted = true
           } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (ctrl && event.key === Qt.Key_K)) {
             root.move(-1)
+            event.accepted = true
+          } else if (ctrl && event.key === Qt.Key_D) {
+            root.page(1)
+            event.accepted = true
+          } else if (ctrl && event.key === Qt.Key_U) {
+            root.page(-1)
             event.accepted = true
           } else if (ctrl && event.key === Qt.Key_L) {
             root.launchSelected()
