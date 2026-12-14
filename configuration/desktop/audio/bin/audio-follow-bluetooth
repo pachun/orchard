@@ -10,6 +10,16 @@
 # sink events and routes to any bluez sink that appears. A profile change
 # on a connected device recreates its sink, which just re-routes to the
 # same device. Runs as a user service, after pipewire-pulse.
+#
+# It also starts the music again after headphones finish being a
+# microphone. Headphones carry a microphone only in headset mode; when the
+# recording ends they go back to high-fidelity mode, which takes their sink
+# away and brings a new one. WirePlumber pauses a player whose output
+# disappears (linking.pause-playback), which is right when headphones are
+# taken off and wrong here, where they never left. So a player paused in
+# the moments around that switch is told to play again. Going into headset
+# mode is left alone: something is about to record, and whatever paused
+# the music for that meant to.
 set -eu
 
 . "$HOME/.local/bin/_audio-sinks"
@@ -22,14 +32,78 @@ sink_name_for_index() {
     pactl list sinks short 2>/dev/null | awk -v i="$1" '$1 == i { print $2; exit }'
 }
 
-route_to_if_bluetooth() {
-    _sink=$(sink_name_for_index "$1")
-    case "$_sink" in
-        bluez_output.*) audio_switch_to "$_sink" "${2:-$(label_for "$_sink")}" ;;
-    esac
+sink_plays_in_high_fidelity() {
+    pactl list sinks 2>/dev/null | awk -v sink="$1" '
+        /^\tName: /                                { in_sink = ($2 == sink) }
+        in_sink && /api\.bluez5\.profile = "a2dp/   { found = 1 }
+        END                                        { exit !found }'
 }
 
-pactl subscribe | while read -r _ event _ kind index; do
-    [ "$event" = "'new'" ] && [ "$kind" = "sink" ] || continue
-    route_to_if_bluetooth "${index#\#}" || true
+seconds_a_switch_of_mode_can_take=8
+seconds_a_pause_can_lead_the_sink_going_away=1
+seconds_a_pause_can_trail_the_new_sink=2
+
+bluetooth_sink_indexes=$(pactl list sinks short 2>/dev/null | awk '$2 ~ /^bluez_output\./ { print $1 }')
+bluetooth_sink_went_away_at=0
+resume_players_paused_until=0
+# One "<player> <second it paused>" line per player, the latest pause only.
+pauses=''
+
+note_pause() {
+    pauses=$(printf '%s\n' "$pauses" | awk -v player="$1" '$1 != player && NF'; printf '%s %s\n' "$1" "$2")
+}
+
+resume() {
+    playerctl --player="$1" play >/dev/null 2>&1 || true
+}
+
+resume_players_paused_since() {
+    printf '%s\n' "$pauses" | awk -v since="$1" 'NF && $2 >= since { print $1 }' | while read -r player; do
+        resume "$player"
+    done
+}
+
+sound_and_player_events() {
+    playerctl --all-players --follow --format 'Player {{playerInstance}} {{status}}' status 2>/dev/null &
+    player_watcher=$!
+    pactl subscribe
+    kill "$player_watcher" 2>/dev/null || true
+}
+
+sound_and_player_events | while read -r source second third kind index; do
+    now=$(date +%s)
+    if [ "$source" = Player ]; then
+        player=$second; status=$third
+        if [ "$status" = Paused ]; then
+            note_pause "$player" "$now"
+            if [ "$now" -le "$resume_players_paused_until" ]; then resume "$player"; fi
+        fi
+        continue
+    fi
+
+    event=$second
+    [ "$kind" = sink ] || continue
+    index=${index#\#}
+    if [ "$event" = "'remove'" ]; then
+        if printf '%s\n' "$bluetooth_sink_indexes" | grep -qx "$index"; then
+            bluetooth_sink_indexes=$(printf '%s\n' "$bluetooth_sink_indexes" | grep -vx "$index" || true)
+            bluetooth_sink_went_away_at=$now
+        fi
+        continue
+    fi
+    [ "$event" = "'new'" ] || continue
+
+    sink=$(sink_name_for_index "$index")
+    case "$sink" in
+        bluez_output.*) ;;
+        *) continue ;;
+    esac
+    bluetooth_sink_indexes=$(printf '%s\n%s\n' "$bluetooth_sink_indexes" "$index")
+    audio_switch_to "$sink" "$(label_for "$sink")" || true
+
+    if [ $((now - bluetooth_sink_went_away_at)) -le "$seconds_a_switch_of_mode_can_take" ] \
+       && sink_plays_in_high_fidelity "$sink"; then
+        resume_players_paused_since $((bluetooth_sink_went_away_at - seconds_a_pause_can_lead_the_sink_going_away))
+        resume_players_paused_until=$((now + seconds_a_pause_can_trail_the_new_sink))
+    fi
 done

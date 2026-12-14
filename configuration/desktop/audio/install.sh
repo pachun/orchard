@@ -12,13 +12,15 @@
 #
 # audio-follow-bluetooth, a user service, routes sound to a Bluetooth
 # speaker or headphones the moment they connect, so connecting is enough.
+# It also starts the music again (through playerctl) after headphones
+# finish being a microphone; the script says why that is needed.
 set -euo pipefail
 TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 . "$TOOLS/machine.sh"
 
-packages=(wireplumber pipewire-pulse pipewire-alsa)
+packages=(wireplumber pipewire-pulse pipewire-alsa playerctl)
 if is_apple_silicon; then
   packages+=(asahi-audio speakersafetyd)
 fi
