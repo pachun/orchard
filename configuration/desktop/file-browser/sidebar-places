@@ -1,6 +1,8 @@
-~ Home user-home-symbolic
-~/downloads Downloads
-~/pictures/screenshots Screenshots camera-photo-symbolic
-~/videos/recordings Recordings camera-video-symbolic
-~/icloud/icloud documents/work/gnar/invoices Invoices x-office-document-symbolic
-trash:/// Trash user-trash-symbolic
+~ | Home | user-home-symbolic
+~/code | Code
+~/downloads | Downloads
+~/icloud/icloud documents | iCloud Documents | folder-documents-symbolic
+~/pictures/screenshots | Screenshots | camera-photo-symbolic
+~/videos/recordings | Recordings | camera-video-symbolic
+~/icloud/icloud documents/work/gnar/invoices | Invoices | x-office-document-symbolic
+trash:/// | Trash | user-trash-symbolic

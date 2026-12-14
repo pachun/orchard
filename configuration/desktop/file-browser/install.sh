@@ -13,11 +13,9 @@
 #     because Nautilus claims folders too.
 #   - Other apps' "Show in folder" goes to it. A machine may still have
 #     Nautilus (GNOME's portal and settings panel depend on it), whose
-#     package owns the D-Bus service file that answers "Show in folder";
-#     pacman won't install a second package owning that file. So Folio's
-#     copy is left out of the package built here (omarchy-recipe/folio)
-#     and a copy in the user's own D-Bus services, which outrank the
-#     system's, names Folio either way.
+#     package ships a D-Bus service file that answers "Show in folder",
+#     as Folio's does. A copy in the user's own D-Bus services, which
+#     outrank the system's, names Folio either way.
 #   - Open and Save dialogs are not Folio's. It ships one, but its dialog
 #     opens as a window of its own instead of over the app that asked, so
 #     the wallpaper feature's portals.conf keeps GTK's.
@@ -26,10 +24,15 @@
 # it to the right-click menu of pictures, calling the wallpaper feature's
 # set-wallpaper.
 #
-# The pinned places in the sidebar are GTK's bookmarks, which Folio shares
-# with GTK's file dialogs. bin/render-nautilus-sidebar writes them from
-# ./sidebar-places; the bookmarks file is rendered rather than symlinked
-# because both apps rewrite it when a folder is pinned in-app.
+# The sidebar is set here so it is the same on every machine.
+# ./sidebar-places are its pinned places, which
+# bin/render-file-browser-sidebar writes where Folio and GTK's file dialogs
+# read them. Folio would also list every folder at the top of the home
+# folder above the pins, and Recents below them; neither has a setting, so
+# the package is built without them (omarchy-recipe/folio).
+# folio-plugins/tailscale replaces the packaged plugin of that name to list
+# every machine on the tailnet in the sidebar, where the packaged one lists
+# only the machines opened before and keeps the rest behind a Machines row.
 # Idempotent.
 set -euo pipefail
 TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
@@ -37,7 +40,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ffmpegthumbnailer, glycin and papers draw Folio's video, image and PDF
 # thumbnails; gvfs and jq are its browsing of tailnet machines.
-# python-gobject is render-nautilus-sidebar's.
+# python-gobject is render-file-browser-sidebar's.
 bash "$TOOLS/install-packages.sh" \
   glib2 hicolor-icon-theme libarchive xdg-utils zlib \
   qt6-base qt6-declarative qt6-imageformats qt6-multimedia \
@@ -47,6 +50,20 @@ bash "$TOOLS/install-packages.sh" \
 bash "$HERE/../omarchy-apps/install.sh"
 bash "$TOOLS/link.sh" "$HERE/omarchy-recipe" "$HOME/.config/omarchy-recipes"
 "$HOME/.local/bin/omarchy-apps" install folio
+
+# What omarchy-recipe/folio changes only reaches a Folio built with it, and
+# `install` leaves an installed Folio alone. So the recipe each build used
+# is kept, and a recipe that has changed since builds Folio again.
+build_folio_again_when_its_recipe_changed() {
+  local recipe="$HERE/omarchy-recipe/folio"
+  local recipe_folio_was_built_with="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/folio-recipe"
+  if ! cmp -s "$recipe" "$recipe_folio_was_built_with"; then
+    "$HOME/.local/bin/omarchy-apps" rebuild folio
+    mkdir -p "$(dirname "$recipe_folio_was_built_with")"
+    cp "$recipe" "$recipe_folio_was_built_with"
+  fi
+}
+build_folio_again_when_its_recipe_changed
 
 xdg-mime default folio.desktop inode/directory
 
@@ -72,4 +89,4 @@ bash "$TOOLS/link.sh" "$HERE/dbus-services" "$HOME/.local/share/dbus-1/services"
 # "Show in folder" keeps going to Nautilus until the next login.
 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
 
-"$HOME/.local/bin/render-nautilus-sidebar" "$HERE/sidebar-places"
+"$HOME/.local/bin/render-file-browser-sidebar" "$HERE/sidebar-places"

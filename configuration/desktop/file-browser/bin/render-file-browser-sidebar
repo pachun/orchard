@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-# Render the Nautilus sidebar from a places list: one `<place> <Label>
-# [<icon>-symbolic]` per line, where place is a ~ path or a URI. Writes
-# GTK's bookmarks file (the rows) and ~/.config/gtk-4.0/nautilus-sidebar.css
-# (which rows to hide and which icon each row shows).
+# Render the file browsers' sidebars from a places list: one
+# `<place> | <Label> [| <icon>-symbolic]` per line, where place is a ~ path
+# or a URI. The pinned places go to GTK's bookmarks file, which Nautilus and
+# GTK's Open and Save dialogs read, and to Folio's own bookmarks.json, which
+# Folio reads instead from 0.8 on. Each app rewrites its file when a folder
+# is pinned in it, so these are rendered, never symlinked.
+#
+# The rest is Nautilus's: ~/.config/gtk-4.0/nautilus-sidebar.css says which
+# of its rows to hide and which icon each row shows.
 #
 # Nautilus hardcodes a first sidebar section of Home, Recent, Starred,
 # Network and Trash, then bookmarks and mounts in their own sections with a
@@ -27,11 +32,13 @@
 #
 # The hidden rows have to be collapsed, not just faded: GTK4 CSS has no
 # `display: none`, and an invisible row still takes space and takes clicks.
+import json
 import sys
 from pathlib import Path
 from urllib.parse import quote
 
 placesFile = Path(sys.argv[1])
+folioBookmarksFile = Path.home() / ".config/folio/bookmarks.json"
 bookmarksFile = Path.home() / ".config/gtk-3.0/bookmarks"
 sidebarCssFile = Path.home() / ".config/gtk-4.0/nautilus-sidebar.css"
 
@@ -54,10 +61,8 @@ collapsed = """{
 
 
 def parsePlace(line):
-    tokens = line.split()
-    icon = tokens.pop() if tokens[-1].endswith("-symbolic") else None
-    label = tokens.pop()
-    place = " ".join(tokens)
+    place, label, *icons = [field.strip() for field in line.split("|")]
+    icon = icons[0] if icons else None
     uri = place if "://" in place else f"file://{quote(str(Path(place).expanduser()))}"
     return uri, label, icon
 
@@ -66,6 +71,9 @@ places = [parsePlace(line) for line in placesFile.read_text().splitlines() if li
 
 bookmarksFile.parent.mkdir(parents=True, exist_ok=True)
 bookmarksFile.write_text("".join(f"{uri} {label}\n" for uri, label, _ in places))
+
+folioBookmarksFile.parent.mkdir(parents=True, exist_ok=True)
+folioBookmarksFile.write_text(json.dumps([{"uri": uri, "label": label} for uri, label, _ in places], indent=4) + "\n")
 
 
 def rowSelector(index, scope=""):
@@ -91,7 +99,7 @@ for offset, (_, label, icon) in enumerate(places):
 }}""")
 
 sidebarCssFile.parent.mkdir(parents=True, exist_ok=True)
-sidebarCssFile.write_text(f"""/* Rendered by render-nautilus-sidebar from {placesFile}. Do not edit. */
+sidebarCssFile.write_text(f"""/* Rendered by render-file-browser-sidebar from {placesFile}. Do not edit. */
 
 {",\n".join(hiddenSelectors)} {collapsed}
 

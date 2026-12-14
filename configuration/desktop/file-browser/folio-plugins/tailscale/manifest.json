@@ -1,0 +1,10 @@
+{
+  "folio": 1,
+  "requires": ["tailscale", "jq"],
+  "poll": { "command": ["/usr/share/folio/plugins/tailscale/machines"] },
+  "section": { "title": "Tailnet", "rows": "all" },
+  "actions": [
+    { "id": "taildrop", "label": "Taildrop", "menu": "share", "to": "items", "files": true,
+      "command": ["/usr/share/folio/plugins/tailscale/send"], "busy": "Sending to %1…" }
+  ]
+}

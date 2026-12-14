@@ -1,10 +1,42 @@
-# Nautilus and Folio both ship the D-Bus service file that answers other
-# apps' "Show in folder", and pacman refuses to install two packages
-# owning one file. A machine may still have Nautilus, so Folio's copy
-# is left out here; the file-browser feature links one into the user's
-# own D-Bus services.
+# Before 0.8, Nautilus and Folio both shipped the D-Bus service file that
+# answers other apps' "Show in folder" under one name, and pacman refuses to
+# install two packages owning one file, so Folio's copy is left out when
+# it is there. The file-browser feature links its own into the user's D-Bus
+# services.
 eval "omarchy_$(declare -f package)"
 package() {
   omarchy_package
-  rm "$pkgdir/usr/share/dbus-1/services/org.freedesktop.FileManager1.service"
+  rm -f "$pkgdir/usr/share/dbus-1/services/org.freedesktop.FileManager1.service"
+}
+
+# Folio's sidebar lists every folder at the top of the home folder under a
+# Home heading, and a Recents row, and has a setting for neither. Here the
+# sidebar is the pinned places and nothing else, so those are taken out of
+# the source before it is built. A release that words one of these lines
+# differently gets that part of the sidebar back and says so here; the build
+# still succeeds, because an app with a row too many beats an app that
+# stopped updating.
+change_folio_source() {
+  local what="$1" file="$2"
+  if ! WAS="$3" BECOMES="$4" perl -0pi -e 'BEGIN { $found = 0 } $found += s/\Q$ENV{WAS}\E/$ENV{BECOMES}/; END { exit !$found }' "$file"; then
+    echo "folio: $what was not found in $file, so the sidebar keeps it" >&2
+  fi
+}
+
+prepare() {
+  cd "$srcdir/$pkgname-$pkgver"
+  change_folio_source 'the Recents row' src/places.cpp \
+    'QVariantMap{{"path", FolderModel::recentPath()}, {"icon", "recent"}},' \
+    ''
+  change_folio_source "the list of home's folders" src/places.cpp \
+    'm_hidden = readHidden();' \
+    'm_hidden = readHidden(); names.clear();'
+  # Folio leaves a pin out when the folder is already listed under Home;
+  # with nothing listed there, home and the folders in it can be pinned.
+  change_folio_source "the rule against pinning home's folders" src/places.cpp \
+    'return path == clean || (inHome(path, home) && !info.isHidden() && !hidden.contains(info.fileName()));' \
+    'return false;'
+  change_folio_source 'the Home heading' src/Sidebar.qml \
+    'text: qsTr("Home")' \
+    'text: qsTr("Home"); visible: false'
 }
