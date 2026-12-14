@@ -54,7 +54,7 @@ refresh_in_background() {
         wait
         eww_cmd update claude="$(cat "$claude_record")" codex="$(cat "$codex_record")" refreshing=false >/dev/null 2>&1 || true
         rm -f "$claude_record" "$codex_record"
-        pkill -RTMIN+12 waybar 2>/dev/null || true
+        pkill -RTMIN+12 -x waybar 2>/dev/null || true
     ) &
 }
 

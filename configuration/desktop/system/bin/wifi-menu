@@ -44,11 +44,11 @@ RESCAN_LABEL="$ICON_RESCAN  Refresh"
 # we don't strand the spinner on the bar.
 spinner_on() {
     touch /tmp/wifi-connecting
-    pkill -RTMIN+8 waybar 2>/dev/null || true
+    pkill -RTMIN+8 -x waybar 2>/dev/null || true
 }
 spinner_off() {
     rm -f /tmp/wifi-connecting
-    pkill -RTMIN+8 waybar 2>/dev/null || true
+    pkill -RTMIN+8 -x waybar 2>/dev/null || true
 }
 trap spinner_off EXIT INT TERM
 

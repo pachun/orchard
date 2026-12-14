@@ -84,7 +84,7 @@ if [ "$powered" != "yes" ]; then
     if [ "$choice" = "$POWER_ON_LABEL" ]; then
         bluetoothctl power on >/dev/null 2>&1 || true
         notify-send 'Bluetooth' 'Powered on'
-        pkill -RTMIN+11 waybar 2>/dev/null || true
+        pkill -RTMIN+11 -x waybar 2>/dev/null || true
     fi
     exit 0
 fi
@@ -117,12 +117,12 @@ scan_for() {
     # PID file so a stuck scan can never strand the indicator.
     trap '
         rm -f "$SCAN_INDICATOR" "$SCAN_PID_FILE"
-        pkill -RTMIN+11 waybar 2>/dev/null || true
+        pkill -RTMIN+11 -x waybar 2>/dev/null || true
     ' EXIT INT TERM
 
     # Spinner up: drop the indicator file + signal waybar.
     : > "$SCAN_INDICATOR"
-    pkill -RTMIN+11 waybar 2>/dev/null || true
+    pkill -RTMIN+11 -x waybar 2>/dev/null || true
 
     # Run bluetoothctl in the background of THIS subshell so we
     # have a stable PID to record. Click-handler kills this PID
@@ -260,7 +260,7 @@ free_radio() {
         sleep 0.2
     fi
     rm -f "$SCAN_INDICATOR" "$SCAN_PID_FILE"
-    pkill -RTMIN+11 waybar 2>/dev/null || true
+    pkill -RTMIN+11 -x waybar 2>/dev/null || true
 }
 
 named_devices() {
@@ -376,7 +376,7 @@ pair_chosen_device() {
     else
         notify-send 'Bluetooth' "Paired + connected to $name"
     fi
-    pkill -RTMIN+11 waybar 2>/dev/null || true
+    pkill -RTMIN+11 -x waybar 2>/dev/null || true
 }
 
 pair_a_new_device() {
@@ -425,7 +425,7 @@ case "$choice" in
         free_radio
         bluetoothctl power off >/dev/null 2>&1 || true
         notify-send 'Bluetooth' 'Powered off'
-        pkill -RTMIN+11 waybar 2>/dev/null || true
+        pkill -RTMIN+11 -x waybar 2>/dev/null || true
         ;;
     "$PAIR_LABEL")
         free_radio
@@ -452,7 +452,7 @@ case "$choice" in
         else
             notify-send 'Bluetooth' "Forget failed: $rest (see $LOG)"
         fi
-        pkill -RTMIN+11 waybar 2>/dev/null || true
+        pkill -RTMIN+11 -x waybar 2>/dev/null || true
         ;;
     *)
         free_radio
@@ -500,6 +500,6 @@ case "$choice" in
                 notify-send 'Bluetooth' "Paired + connected to $rest"
             fi
         fi
-        pkill -RTMIN+11 waybar 2>/dev/null || true
+        pkill -RTMIN+11 -x waybar 2>/dev/null || true
         ;;
 esac

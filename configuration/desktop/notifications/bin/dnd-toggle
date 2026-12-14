@@ -17,5 +17,5 @@ gdbus call --session \
     >/dev/null 2>&1
 
 date +%s > "$TOGGLE_TIME_FILE"
-pkill -RTMIN+7 waybar 2>/dev/null || true
-(sleep "$LINGER_SECONDS" && pkill -RTMIN+7 waybar 2>/dev/null) </dev/null >/dev/null 2>&1 &
+pkill -RTMIN+7 -x waybar 2>/dev/null || true
+(sleep "$LINGER_SECONDS" && pkill -RTMIN+7 -x waybar 2>/dev/null) </dev/null >/dev/null 2>&1 &

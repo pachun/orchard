@@ -75,7 +75,7 @@ countries=$(nordvpn countries 2>/dev/null \
 run() {
     out=$("$@" 2>&1) || true
     notify-send 'NordVPN' "$out"
-    pkill -RTMIN+9 waybar 2>/dev/null || true
+    pkill -RTMIN+9 -x waybar 2>/dev/null || true
 }
 
 # Format a list of names with a leading icon, marking the row matching
