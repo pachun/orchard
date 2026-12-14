@@ -15,6 +15,12 @@
 # here is a PipeWire sink, so the choice belongs to the OS. Send the browser's
 # audio to a HomePod from this menu and Spotify is none the wiser.
 #
+# Order: the output in use, then whatever else is attached to this computer,
+# then the microphones, then the AirPlay speakers around the house. The
+# picker shows twelve rows before it scrolls and a house has that many
+# speakers, so microphones listed after them were off the bottom, where a
+# headset's microphone looked like it was not offered at all.
+#
 # Row format mirrors wifi-menu / nordvpn-menu: leading icon, name, and a
 # trailing ● on the current output and the current microphone. Microphones
 # all wear the microphone icon, which is what tells a headset's microphone
@@ -46,7 +52,17 @@ rows_for() {
     ' | sort | cut -f2-
 }
 
-rows=$(rows_for "$outputs" "$current_output"; rows_for "$inputs" "$current_input")
+is_an_airplay_speaker='$1 ~ /^(owntone:|raop_sink\.)/'
+attached_outputs=$(printf '%s\n' "$outputs" \
+    | awk -F'\t' -v current="$current_output" "\$1 == current || !($is_an_airplay_speaker)")
+other_airplay_speakers=$(printf '%s\n' "$outputs" \
+    | awk -F'\t' -v current="$current_output" "\$1 != current && $is_an_airplay_speaker")
+
+rows=$(
+    rows_for "$attached_outputs" "$current_output"
+    rows_for "$inputs" "$current_input"
+    rows_for "$other_airplay_speakers" "$current_output"
+)
 
 choice=$(printf '%s' "$rows" | "$HOME/.local/bin/orchard-menu" --prompt 'sound: ') || exit 0
 
