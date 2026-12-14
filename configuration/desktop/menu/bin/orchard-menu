@@ -5,6 +5,13 @@
 # instead of a choice; so does an empty stdin, unmasked. --close dismisses
 # whatever menu is open, for the toggle protocol in _menu-toggle.
 #
+# A menu that walks someone through something gives --steps, one step per
+# line, drawn numbered between the field and the rows, and --placeholder,
+# shown in the empty field to say what the menu is busy doing. --update
+# sends new rows, steps and placeholder to the menu already open under the
+# same prompt, which redraws in place and keeps what was typed and selected;
+# it returns at once and chooses nothing.
+#
 # The picker itself is the resident Quickshell program in
 # ~/.config/quickshell/menu. The rows go to it in a file under the runtime
 # directory, named over Quickshell's IPC; the answer comes back in the file
@@ -13,18 +20,25 @@
 # alone and in memory.
 #
 # Usage: printf '%s\n' rows... | orchard-menu --prompt 'wifi: ' [--password]
+#        printf '%s\n' rows... | orchard-menu --prompt 'pair: ' --update
 #        orchard-menu --close
 set -eu
 
 prompt=''
 password=false
 close=false
+update=false
+steps=''
+placeholder=''
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --prompt)   prompt=$2; shift 2 ;;
         --prompt=*) prompt=${1#--prompt=}; shift ;;
         --password) password=true; shift ;;
         --close)    close=true; shift ;;
+        --update)   update=true; shift ;;
+        --steps)    steps=$2; shift 2 ;;
+        --placeholder) placeholder=$2; shift 2 ;;
         *)          shift ;;
     esac
 done
@@ -38,6 +52,25 @@ fi
 
 exchange_dir="${XDG_RUNTIME_DIR:-/tmp}/orchard-menu"
 mkdir -p -m 700 "$exchange_dir"
+
+request_as_json() {
+    jq -n --arg prompt "$prompt" --argjson password "$password" --arg response "$1" --argjson rows "$2" \
+        --arg steps "$steps" --arg placeholder "$placeholder" \
+        '{prompt: $prompt, password: $password, response: $response, rows: $rows,
+          steps: ($steps | split("\n") | map(select(. != ""))), placeholder: $placeholder}'
+}
+
+rows_from_stdin() { jq -R -s 'split("\n") | map(select(. != ""))'; }
+
+if [ "$update" = true ]; then
+    # Left behind for the picker to read after this returns; the next update
+    # overwrites it.
+    update_request="$exchange_dir/update.json"
+    request_as_json '' "$(rows_from_stdin)" > "$update_request"
+    picker update "$update_request" >/dev/null 2>&1 || true
+    exit 0
+fi
+
 exchange_id="$$-$(date +%s%N)"
 request="$exchange_dir/$exchange_id.request.json"
 response="$exchange_dir/$exchange_id.response.json"
@@ -49,10 +82,9 @@ trap 'exit 1' INT TERM
 if [ "$password" = true ]; then
     rows='[]'
 else
-    rows=$(jq -R -s 'split("\n") | map(select(. != ""))')
+    rows=$(rows_from_stdin)
 fi
-jq -n --arg prompt "$prompt" --argjson password "$password" --arg response "$response" --argjson rows "$rows" \
-    '{prompt: $prompt, password: $password, response: $response, rows: $rows}' > "$request"
+request_as_json "$response" "$rows" > "$request"
 
 picker open "$request" >/dev/null
 

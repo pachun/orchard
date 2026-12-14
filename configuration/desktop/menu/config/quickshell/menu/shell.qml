@@ -29,6 +29,8 @@ ShellRoot {
   property var request: null
   property var rows: []
   property var results: []
+  property var steps: []
+  property string placeholder: ""
   property int selectedIndex: 0
   property var targetScreen: null
   property point pointerLastSeenAt: Qt.point(-1, -1)
@@ -42,6 +44,7 @@ ShellRoot {
   readonly property int rowsShown: 12
   readonly property int fieldHeight: 56
   readonly property int padding: 8
+  readonly property int guidePadding: 16
   readonly property int cornerRadius: 10
   readonly property int borderWidth: 2
   readonly property real widestDetailShareOfRow: 0.55
@@ -104,10 +107,7 @@ ShellRoot {
     if (!loaded || typeof loaded.response !== "string") return
 
     request = loaded
-    rows = (Array.isArray(loaded.rows) ? loaded.rows : []).map(function(row) {
-      var parts = splitRow(row)
-      return { text: String(row), icon: parts.icon, label: parts.label, detail: parts.detail }
-    })
+    takeContentFrom(loaded)
     targetScreen = focusedScreen()
     searchField.text = ""
     selectedIndex = 0
@@ -117,12 +117,52 @@ ShellRoot {
     Qt.callLater(function() { searchField.forceActiveFocus() })
   }
 
+  function takeContentFrom(loaded) {
+    rows = (Array.isArray(loaded.rows) ? loaded.rows : []).map(function(row) {
+      var parts = splitRow(row)
+      return { text: String(row), icon: parts.icon, label: parts.label, detail: parts.detail }
+    })
+    steps = Array.isArray(loaded.steps) ? loaded.steps : []
+    placeholder = String(loaded.placeholder || "")
+  }
+
+  function updateRequest(path) {
+    updateQuery.command = ["cat", path]
+    updateQuery.running = true
+  }
+
+  // New content for the menu that is open, from the script that opened it:
+  // the prompt is how a late update is kept out of a different menu. What was
+  // typed stays, and so does the selection when its row is still there.
+  function finishUpdateQuery(text) {
+    var loaded
+    try {
+      loaded = JSON.parse(String(text || "{}"))
+    } catch (error) {
+      console.warn("menu: failed to parse the update:", error)
+      return
+    }
+    if (!opened || !request || !loaded || loaded.prompt !== request.prompt) return
+
+    var selectedText = selectedIndex >= 0 && selectedIndex < results.length ? results[selectedIndex].text : ""
+    takeContentFrom(loaded)
+    search(searchField.text)
+    for (var i = 0; i < results.length; ++i) {
+      if (results[i].text === selectedText) {
+        selectedIndex = i
+        break
+      }
+    }
+  }
+
   function respond(chosen, cancelled) {
     var pending = request
     opened = false
     request = null
     rows = []
     results = []
+    steps = []
+    placeholder = ""
     if (!pending) return
     // The answer names its own request: FileView skips a write whose text
     // matches the last one it wrote, and every "nothing chosen" answer would
@@ -211,8 +251,22 @@ ShellRoot {
     }
   }
 
+  Process {
+    id: updateQuery
+    running: false
+
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.finishUpdateQuery(text)
+    }
+  }
+
   IpcHandler {
     target: "menu"
+
+    function update(requestPath: string): void {
+      root.updateRequest(requestPath)
+    }
 
     function open(requestPath: string): void {
       root.openRequest(requestPath)
@@ -251,7 +305,7 @@ ShellRoot {
     Rectangle {
       id: box
       width: root.panelWidth
-      height: root.fieldHeight + rule.height + (root.results.length > 0 ? Math.min(root.results.length, root.rowsShown) * root.rowHeight + root.padding * 2 + root.borderWidth : (root.asksForText ? 0 : emptyNote.height + root.padding * 2))
+      height: root.fieldHeight + rule.height + guide.height + (root.results.length > 0 ? Math.min(root.results.length, root.rowsShown) * root.rowHeight + root.padding * 2 + root.borderWidth : (root.asksForText ? 0 : emptyNote.height + root.padding * 2))
       anchors.horizontalCenter: parent.horizontalCenter
       y: Math.round(panel.height * 0.2)
       radius: root.cornerRadius
@@ -335,9 +389,106 @@ ShellRoot {
       }
 
       Text {
-        id: emptyNote
+        anchors {
+          left: searchField.left
+          verticalCenter: searchField.verticalCenter
+        }
+        text: root.placeholder
+        color: theme.dim
+        visible: !root.asksForText && searchField.text === ""
+        font.family: "SF Pro"
+        font.pixelSize: 20
+      }
+
+      // Steps sit on the rows' own grid: the number where a row's glyph is,
+      // the words where its label is. Nothing here can be selected, which is
+      // why it is not rows.
+      Item {
+        id: guide
         anchors {
           top: rule.bottom
+          left: parent.left
+          right: parent.right
+        }
+        height: root.steps.length > 0 ? stepList.height + root.guidePadding * 2 + guideRule.height : 0
+        visible: root.steps.length > 0
+
+        Column {
+          id: stepList
+          anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            topMargin: root.guidePadding
+            leftMargin: root.padding
+            rightMargin: root.padding
+          }
+          spacing: 8
+
+          Repeater {
+            model: root.steps
+
+            Item {
+              id: step
+              required property int index
+              required property string modelData
+
+              width: stepList.width
+              height: stepWords.height
+
+              Text {
+                id: stepNumber
+                anchors {
+                  left: parent.left
+                  leftMargin: 14
+                  top: parent.top
+                }
+                width: 24
+                horizontalAlignment: Text.AlignHCenter
+                text: step.index + 1
+                color: theme.accent
+                font.family: "SF Pro"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+              }
+
+              Text {
+                id: stepWords
+                anchors {
+                  left: stepNumber.right
+                  right: parent.right
+                  leftMargin: 14
+                  rightMargin: 14
+                  top: parent.top
+                }
+                text: step.modelData
+                color: theme.ink
+                wrapMode: Text.WordWrap
+                font.family: "SF Pro"
+                font.pixelSize: 15
+              }
+            }
+          }
+        }
+
+        Rectangle {
+          id: guideRule
+          anchors {
+            bottom: parent.bottom
+            left: parent.left
+            right: parent.right
+            leftMargin: root.borderWidth
+            rightMargin: root.borderWidth
+          }
+          height: 1
+          color: theme.track
+        }
+      }
+
+      Text {
+        id: emptyNote
+        anchors {
+          top: guide.bottom
           left: parent.left
           leftMargin: 20
           topMargin: root.padding
@@ -352,7 +503,7 @@ ShellRoot {
       ListView {
         id: list
         anchors {
-          top: rule.bottom
+          top: guide.bottom
           left: parent.left
           right: parent.right
           topMargin: root.padding

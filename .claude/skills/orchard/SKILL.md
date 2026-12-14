@@ -240,7 +240,12 @@ symlink, into the repo.
   stdin asks for typed text). A feature with a menu calls
   `bash "$HERE/../menu/install.sh"` from its install.sh. A row may carry
   what it is currently set to after a tab (`<glyph>  <label>\t<state>`),
-  drawn dimmed at the row's right edge. `system-menu` is the settings list:
+  drawn dimmed at the row's right edge. Instructions are never rows:
+  `--steps` (one per line) draws them numbered above the rows, and
+  `--placeholder` says in the empty field what the menu is busy doing. A
+  menu whose rows change while it is open sends them again with `--update`
+  (same `--prompt`), which redraws in place; never close and reopen it
+  (see `bluetooth-menu`'s pairing view). `system-menu` is the settings list:
   one row per setting, opening that setting's own menu, with its state from
   the `<thing>-summary` script the owning feature ships in `bin/` (one line
   on stdout); a new setting is a line in `system-menu`'s entries plus those

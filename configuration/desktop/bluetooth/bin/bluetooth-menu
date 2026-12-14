@@ -5,24 +5,36 @@
 # special actions get their own glyph).
 #
 # Behavior summary:
-#   - Menu opens INSTANTLY using bluez's cache. Paired devices are
-#     always actionable; no scan wait blocks the user.
-#   - A 12s background scan auto-fires on every open, unless a
-#     device is connected (would glitch audio over the shared radio)
-#     or another scan is already running. Notification + waybar
-#     spinner indicate progress.
-#   - Clicking a device row first kills any in-flight scan to free
+#   - The menu lists only the devices this machine already knows,
+#     straight from bluez's cache. Opening it never scans: looking
+#     for something new is what "Pair a new device" is for, and a
+#     scan on every open interrupted whoever only came to connect.
+#   - Clicking a device row first kills any in-flight search to free
 #     the radio — BR/EDR connect contends with active discovery on
 #     combo chips, and the click would otherwise transient-fail.
 #   - Each paired device has a sibling "Forget" row that runs
 #     disconnect → untrust → remove. Stuck pair states recover from
 #     the menu without dropping to a CLI.
+#   - "Pair a new device" opens a second view that searches for a
+#     minute and lists only what it hears while searching (devices
+#     arrive in place, without the menu closing). It says nothing
+#     about any one kind of device until asked: a row there shows
+#     the steps that put AirPods in pairing mode, told by what the
+#     case has on it, so they hold for whichever AirPods they are. A device this machine already
+#     knows shows there as "pair again": AirPods that were reset (a
+#     replacement case does that) keep their address but drop their
+#     side of the bond, so the old pairing has to go before a new one
+#     can be made.
 #
 # Phosphor codepoints used:
 #   bluetooth            U+E0DA  — power toggle (when on)
 #   bluetooth-connected  U+E0DC  — paired-device rows
 #   bluetooth-slash      U+E0DE  — power toggle (when off)
 #   trash                U+E4A6  — forget rows
+#   plus                 U+E3D4  — pair a new device
+#   magnifying-glass     U+E30C  — the pairing view's search-again row
+#   arrow-left           U+E058  — the pairing view's way back
+#   question             U+E3E8  — the pairing view's AirPods steps
 set -eu
 
 . "$HOME/.local/bin/_menu-toggle"
@@ -40,14 +52,28 @@ ICON_BT_ON=$(printf  '\356\203\232')   # U+E0DA bluetooth
 ICON_BT_OFF=$(printf '\356\203\236')   # U+E0DE bluetooth-slash
 ICON_DEVICE=$(printf '\356\203\234')   # U+E0DC bluetooth-connected
 ICON_FORGET=$(printf '\356\222\246')   # U+E4A6 trash
+ICON_PAIR=$(printf   '\356\217\224')   # U+E3D4 plus
+ICON_SEARCH=$(printf '\356\214\214')   # U+E30C magnifying-glass
+ICON_BACK=$(printf   '\356\201\230')   # U+E058 arrow-left
+ICON_HELP=$(printf   '\356\217\250')   # U+E3E8 question
 ACTIVE_DOT='●'
+TAB=$(printf '\t')
 
 POWER_ON_LABEL="$ICON_BT_OFF  Turn Bluetooth on"
 POWER_OFF_LABEL="$ICON_BT_ON  Turn Bluetooth off"
+PAIR_LABEL="$ICON_PAIR  Pair a new device"
+SEARCHING_PLACEHOLDER='Searching for devices in pairing mode…'
+AIRPODS_STEPS_LABEL="$ICON_HELP  How to put AirPods in pairing mode"
+BACK_LABEL="$ICON_BACK  Back to Bluetooth"
+SEARCH_AGAIN_LABEL="$ICON_SEARCH  Search again"
+PAIR_AGAIN_DETAIL='pair again'
 
 SCAN_PID_FILE=/tmp/bluetooth-menu.scan.pid
 SCAN_INDICATOR=/tmp/bluetooth-scanning
 LOG=/tmp/bluetooth-menu.log
+DEVICES_HEARD_WHILE_PAIRING=/tmp/bluetooth-menu.heard
+
+seconds_searching_for_a_new_device=60
 
 powered=$(bluetoothctl show 2>/dev/null | awk -F': *' '/Powered:/ {print $2; exit}')
 
@@ -83,63 +109,38 @@ scan_already_running() {
     [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
 
-# Auto-scan on open. Skip when:
-#   - $BLUETOOTH_MENU_NO_AUTOSCAN — set on the post-scan respawn so
-#     the menu doesn't loop scanning forever.
-#   - A device is currently connected — discovery + audio share the
-#     radio on combo chips and cause glitching, plus the user
-#     usually opens the menu mid-listening to disconnect, not to
-#     hunt for new gear.
-#   - A scan is already running — dedupe via the PID file so rapid
-#     menu open/close doesn't pile up duplicate scans.
-if [ -z "${BLUETOOTH_MENU_NO_AUTOSCAN:-}" ] \
-   && [ -z "$connected_macs" ] \
-   && ! scan_already_running; then
-    notify-send 'Bluetooth' 'Scanning…'
-    bluetooth_menu_pid=$$
-    (
-        # Trap covers any path out: clean exit, killed by the
-        # click-handler, or crashed. Always clears the spinner +
-        # PID file so a stuck scan can never strand the indicator.
-        trap '
-            rm -f "$SCAN_INDICATOR" "$SCAN_PID_FILE"
-            pkill -RTMIN+11 waybar 2>/dev/null || true
-        ' EXIT INT TERM
-
-        # Spinner up: drop the indicator file + signal waybar.
-        : > "$SCAN_INDICATOR"
+# Runs in the caller's subshell, which it leaves holding the trap.
+scan_for() {
+    seconds=$1
+    # Trap covers any path out: clean exit, killed by the
+    # click-handler, or crashed. Always clears the spinner +
+    # PID file so a stuck scan can never strand the indicator.
+    trap '
+        rm -f "$SCAN_INDICATOR" "$SCAN_PID_FILE"
         pkill -RTMIN+11 waybar 2>/dev/null || true
+    ' EXIT INT TERM
 
-        # Run bluetoothctl in the background of THIS subshell so we
-        # have a stable PID to record. Click-handler kills this PID
-        # to free the radio; bluez auto-releases its discovery
-        # client the instant the dbus connection drops.
-        bluetoothctl --timeout 12 scan on >/dev/null 2>&1 &
-        btctl_pid=$!
-        echo "$btctl_pid" > "$SCAN_PID_FILE"
-        wait "$btctl_pid" 2>/dev/null || true
+    # Spinner up: drop the indicator file + signal waybar.
+    : > "$SCAN_INDICATOR"
+    pkill -RTMIN+11 waybar 2>/dev/null || true
 
-        # Respawn the menu only if the user is still looking at it.
-        # Both checks (this menu's picker is up AND our shell is alive)
-        # defend against the menu having been replaced by a different
-        # menu (wifi-menu, etc.) — we don't want to nuke that one.
-        if pgrep -f 'orchard-menu --prompt bluetooth' >/dev/null 2>&1 \
-           && kill -0 "$bluetooth_menu_pid" 2>/dev/null; then
-            kill "$bluetooth_menu_pid" 2>/dev/null || true
-            "$HOME/.local/bin/orchard-menu" --close
-            sleep 0.3
-            BLUETOOTH_MENU_NO_AUTOSCAN=1 "$0" >/dev/null 2>&1 &
-        fi
-    ) >/dev/null 2>&1 &
-fi
+    # Run bluetoothctl in the background of THIS subshell so we
+    # have a stable PID to record. Click-handler kills this PID
+    # to free the radio; bluez auto-releases its discovery
+    # client the instant the dbus connection drops.
+    bluetoothctl --timeout "$seconds" scan on >/dev/null 2>&1 &
+    btctl_pid=$!
+    echo "$btctl_pid" > "$SCAN_PID_FILE"
+    wait "$btctl_pid" 2>/dev/null || true
+}
 
 # Build the device list. Paired devices each get a "Forget" sibling
 # row immediately below — gives one-click recovery from stuck pair
 # states without making the user remember bluetoothctl invocations.
 # Sort ranks: 0 = connected, 1 = its forget row, 2 = paired-not-
 # connected, 3 = its forget row, 4 = trusted-but-not-paired (the
-# half-stuck state), 5 = its forget row, 6 = unpaired discovery (no
-# forget, nothing to clean up).
+# half-stuck state), 5 = its forget row. A device bluez has merely
+# heard of is left out; the pairing view is where those show.
 device_rows=$(printf '%s\n' "$all_devices" | awk \
     -v device_icon="$ICON_DEVICE" \
     -v forget_icon="$ICON_FORGET" \
@@ -171,8 +172,6 @@ device_rows=$(printf '%s\n' "$all_devices" | awk \
             # if the pair keeps failing.
             printf "4\t%s  %s\n",       device_icon, name
             printf "5\t%s  Forget %s\n", forget_icon, name
-        } else {
-            printf "6\t%s  %s\n",       device_icon, name
         }
     }
 ' | sort -u | cut -f2-)
@@ -181,6 +180,7 @@ device_rows=$(printf '%s\n' "$all_devices" | awk \
 # last-cmd-nonzero would otherwise kill the parent script.
 list=$(
     printf '%s\n' "$POWER_OFF_LABEL"
+    printf '%s\n' "$PAIR_LABEL"
     if [ -n "$device_rows" ]; then printf '%s\n' "$device_rows"; fi
 )
 
@@ -263,6 +263,159 @@ free_radio() {
     pkill -RTMIN+11 waybar 2>/dev/null || true
 }
 
+named_devices() {
+    bluetoothctl devices 2>/dev/null | awk '/^Device / {
+        mac = $2
+        sub(/^Device [^ ]+ /, "")
+        if ($0 !~ /^[0-9A-Fa-f]{2}(-[0-9A-Fa-f]{2}){5}$/) printf "%s\t%s\n", mac, $0
+    }'
+}
+
+# bluez reports a signal strength only for a device it is hearing in
+# the current scan, and drops it when the scan ends. Devices are kept
+# in a file so one that was heard stays listed after the search stops.
+note_devices_heard() {
+    named_devices | while IFS=$TAB read -r mac name; do
+        if bluetoothctl info "$mac" 2>/dev/null | grep -q 'RSSI:'; then
+            printf '%s\t%s\n' "$mac" "$name"
+        fi
+    done >>"$DEVICES_HEARD_WHILE_PAIRING"
+    sort -u -o "$DEVICES_HEARD_WHILE_PAIRING" "$DEVICES_HEARD_WHILE_PAIRING"
+}
+
+is_already_known() {
+    printf '%s\n%s\n' "$paired_macs" "$trusted_macs" | grep -qx "$1"
+}
+
+pairing_rows() {
+    # Back stays first so that devices arriving below it move nothing
+    # that is already on screen.
+    printf '%s\n' "$BACK_LABEL"
+    if [ "$airpods_steps_are_showing" = no ]; then
+        printf '%s\n' "$AIRPODS_STEPS_LABEL"
+    fi
+    # This machine's own devices first: a neighbor's lights and
+    # speakers answer a search too, and outnumber them.
+    while IFS=$TAB read -r mac name; do
+        if is_already_known "$mac"; then
+            printf '%s  %s\t%s\n' "$ICON_DEVICE" "$name" "$PAIR_AGAIN_DETAIL"
+        fi
+    done <"$DEVICES_HEARD_WHILE_PAIRING"
+    while IFS=$TAB read -r mac name; do
+        if ! is_already_known "$mac"; then
+            printf '%s  %s\n' "$ICON_DEVICE" "$name"
+        fi
+    done <"$DEVICES_HEARD_WHILE_PAIRING"
+    if ! scan_already_running; then
+        printf '%s\n' "$SEARCH_AGAIN_LABEL"
+    fi
+}
+
+airpods_pairing_steps() {
+    if [ "$airpods_steps_are_showing" = no ]; then return 0; fi
+    printf '%s\n' 'Put both AirPods in the case and open the lid'
+    printf '%s\n' 'If the case has a button on its back, hold it until the light pulses white. If it has no button, double-tap the front of the case, just below the light'
+    printf '%s\n' 'A pulsing white light means it worked, and some cases beep twice as well. If nothing happens, do step 2 again'
+    printf '%s\n' 'The AirPods then appear in the list below'
+}
+
+pairing_placeholder() {
+    if scan_already_running; then printf '%s' "$SEARCHING_PLACEHOLDER"; fi
+}
+
+pairing_picker() {
+    pairing_rows | "$HOME/.local/bin/orchard-menu" "$@" --prompt 'pair: ' \
+        --steps "$(airpods_pairing_steps)" --placeholder "$(pairing_placeholder)"
+}
+
+what_the_pairing_view_shows() {
+    pairing_rows
+    pairing_placeholder
+    airpods_pairing_steps
+}
+
+search_for_a_new_device() {
+    ( scan_for "$seconds_searching_for_a_new_device" ) >/dev/null 2>&1 &
+    # Long enough for the scan to record its PID, which is what
+    # the first drawing of the rows reads to say it is searching.
+    sleep 0.2
+}
+
+redraw_pairing_view_as_devices_are_heard() {
+    shown=$(what_the_pairing_view_shows)
+    while sleep 1; do
+        note_devices_heard
+        now=$(what_the_pairing_view_shows)
+        if [ "$now" != "$shown" ]; then
+            pairing_picker --update
+            shown=$now
+        fi
+    done
+}
+
+pair_chosen_device() {
+    name=$1
+    mac=$(awk -F'\t' -v n="$name" '$2 == n { print $1; exit }' "$DEVICES_HEARD_WHILE_PAIRING")
+    if [ -z "$mac" ]; then
+        notify-send 'Bluetooth' "Could not resolve device: $name"
+        return 1
+    fi
+    free_radio
+    if is_already_known "$mac"; then
+        run disconnect disconnect "$mac" || true
+        run remove remove "$mac" || true
+        # Removing a device drops what bluez knew about it, and pair
+        # needs it rediscovered.
+        run rediscover --timeout 6 scan on || true
+    fi
+    notify-send 'Bluetooth' "Pairing $name…"
+    if ! run_pair "$mac"; then
+        notify-send 'Bluetooth' "Pair failed: $name (see $LOG)"
+    elif ! run connect connect "$mac"; then
+        notify-send 'Bluetooth' "Paired but connect failed: $name (see $LOG)"
+    else
+        notify-send 'Bluetooth' "Paired + connected to $name"
+    fi
+    pkill -RTMIN+11 waybar 2>/dev/null || true
+}
+
+pair_a_new_device() {
+    : >"$DEVICES_HEARD_WHILE_PAIRING"
+    airpods_steps_are_showing=no
+    search_for_a_new_device
+    while :; do
+        redraw_pairing_view_as_devices_are_heard >/dev/null 2>&1 &
+        redrawer=$!
+        chosen=$(pairing_picker) || chosen=''
+        kill "$redrawer" 2>/dev/null || true
+
+        case "$chosen" in
+            '')
+                free_radio
+                break
+                ;;
+            "$BACK_LABEL")
+                free_radio
+                rm -f "$DEVICES_HEARD_WHILE_PAIRING"
+                exec "$0"
+                ;;
+            "$AIRPODS_STEPS_LABEL")
+                airpods_steps_are_showing=yes
+                ;;
+            "$SEARCH_AGAIN_LABEL")
+                search_for_a_new_device
+                ;;
+            *)
+                name=${chosen#"$ICON_DEVICE  "}
+                name=${name%"$TAB$PAIR_AGAIN_DETAIL"}
+                pair_chosen_device "$name" || true
+                break
+                ;;
+        esac
+    done
+    rm -f "$DEVICES_HEARD_WHILE_PAIRING"
+}
+
 # Forget rows arrive as "<forget-icon>  Forget <device-name>".
 # Match that prefix first so device-name resolution doesn't see
 # "Forget " glued to the front. The double-quoted pattern means
@@ -273,6 +426,10 @@ case "$choice" in
         bluetoothctl power off >/dev/null 2>&1 || true
         notify-send 'Bluetooth' 'Powered off'
         pkill -RTMIN+11 waybar 2>/dev/null || true
+        ;;
+    "$PAIR_LABEL")
+        free_radio
+        pair_a_new_device
         ;;
     "$ICON_FORGET  Forget "*)
         free_radio

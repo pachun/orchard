@@ -16,7 +16,8 @@
 # and a theme could use it — but nothing styles it.
 #
 # Active scan: when /tmp/bluetooth-scanning exists (dropped by
-# bluetooth-menu under a trap on auto-scan start, removed on end),
+# bluetooth-menu under a trap when its pairing view starts searching,
+# removed when the search ends),
 # we append "scanning" to the class. CSS animates opacity on
 # .scanning so the existing bluetooth glyph itself pulses — no
 # separate module, no layout shift, scanning is just a *state* of
