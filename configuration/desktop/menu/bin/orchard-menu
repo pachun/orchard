@@ -86,16 +86,20 @@ else
 fi
 request_as_json "$response" "$rows" > "$request"
 
-picker open "$request" >/dev/null
+# A picker that was restarted while this waited has forgotten the request,
+# and would leave this waiting for an answer that cannot come; a menu's
+# shell stuck here keeps its lock, and its hotkey then only ever closes it.
+picker_process() { pgrep -o -f 'quickshell -c menu$' 2>/dev/null || true; }
 
-picker_is_running() { pgrep -f 'quickshell -c menu$' >/dev/null 2>&1; }
+picker_asked=$(picker_process)
+picker open "$request" >/dev/null
 
 polls_between_liveness_checks=20
 polls=0
 while [ ! -s "$response" ]; do
     sleep 0.05
     polls=$((polls + 1))
-    if [ $((polls % polls_between_liveness_checks)) -eq 0 ] && ! picker_is_running; then
+    if [ $((polls % polls_between_liveness_checks)) -eq 0 ] && [ "$(picker_process)" != "$picker_asked" ]; then
         exit 1
     fi
 done
