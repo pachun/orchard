@@ -26,11 +26,11 @@ TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$TOOLS/machine.sh"
 
-# The charger chime (bin/charge-chime, started from hyprland.lua) is for
-# every laptop, Macs included; its sound ships in sounds/. Everything past
-# this is x86 power management.
-bash "$TOOLS/link.sh" "$HERE/bin" "$HOME/.local/bin"
-bash "$TOOLS/link.sh" "$HERE/sounds" "$HOME/.local/share/orchard/sounds"
+remove_the_charger_sound_an_earlier_install_linked() {
+  rm -f "$HOME/.local/bin/charge-chime" "$HOME/.local/share/orchard/sounds/charge-chime.wav"
+  rmdir "$HOME/.local/share/orchard/sounds" 2>/dev/null || true
+}
+remove_the_charger_sound_an_earlier_install_linked
 
 is_apple_silicon && exit 0
 

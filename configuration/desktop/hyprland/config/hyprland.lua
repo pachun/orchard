@@ -790,9 +790,6 @@ hl.on("hyprland.start", function()
     -- showing.
     hl.exec_cmd(localBin("orchard-notifications"))
 
-    -- The charger chime (battery feature): a sound when mains power connects.
-    hl.exec_cmd(localBin("charge-chime"))
-
     -- Dims at 5 minutes, locks at 10, powers the panel off at 10:30. The panel
     -- is OLED and every lit pixel ages, so the screen going *off* is the only
     -- real protection against burn-in — see the lock feature's hypridle.conf.
