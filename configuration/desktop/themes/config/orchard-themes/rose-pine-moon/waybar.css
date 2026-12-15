@@ -26,7 +26,6 @@ window#waybar {
 /* Right-side ambient modules are dim by default; the ones that go
  * bright are actively demanding attention. */
 #custom-recording           { color: #eb6f92; }
-#custom-music-levels        { color: #9ccfd8; }
 #custom-weather              { color: #908caa; }
 #battery                     { color: #908caa; }
 #custom-nordvpn              { color: #908caa; }
