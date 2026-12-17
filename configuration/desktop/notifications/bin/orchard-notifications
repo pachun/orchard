@@ -115,6 +115,14 @@ REVEAL = "x-orchard-reveal"
 TMUX_SESSION = "x-orchard-tmux-session"
 SILENT = "x-orchard-silent"
 
+# Notifications never worth the clock's slot, by app and summary, for apps that
+# have no setting to turn them off. Superwhisper sends this one whenever the
+# dictation key is pressed and let go without speaking. Its warnings about a
+# microphone that is silent or gone are worded differently and still show.
+MUTED = {
+    ("Superwhisper", "Superwhisper could barely hear you"),
+}
+
 CLOSED_EXPIRED = 1
 CLOSED_DISMISSED = 2
 CLOSED_BY_CALLER = 3
@@ -195,6 +203,11 @@ class Notifications:
             # Accepted and acknowledged, never shown. Silence is the whole point.
             return notification_id
 
+        if (app_name, summary) in MUTED:
+            # The sender waits to hear its notification closed before it exits.
+            GLib.idle_add(self.announce_closed, notification_id, CLOSED_DISMISSED)
+            return notification_id
+
         # A new arrival dings — unless it asks to stay silent (the Claude-finished
         # notification does) or it is an in-place update (replaces_id set).
         if not replaces_id and not hints.get(SILENT):
@@ -239,7 +252,11 @@ class Notifications:
         notification_id = self.showing["id"]
         self.showing = None
         self.clear_showing()
+        self.announce_closed(notification_id, reason)
+
+    def announce_closed(self, notification_id, reason):
         self.emit("NotificationClosed", GLib.Variant("(uu)", (notification_id, reason)))
+        return GLib.SOURCE_REMOVE
 
     def GetCapabilities(self):
         return ["body", "actions", "body-markup"]

@@ -68,8 +68,8 @@ owntone_start_streaming_the_pipe() {
 # like it did nothing. Leaving AirPlay also deselects OwnTone's outputs: the
 # pipe going quiet stops the stream anyway, but deselecting is immediate
 # where autostop takes a few seconds.
-audio_switch_to() {
-    _target=$1; _label=$2
+audio_route_to() {
+    _target=$1
     if [ "$_target" != "airplay_sink" ]; then
         curl -fsS -m 1 -X PUT "$OWNTONE_API/outputs/set" \
             --data '{"outputs":[]}' >/dev/null 2>&1 || true
@@ -81,6 +81,11 @@ audio_switch_to() {
     if [ "$_target" = "airplay_sink" ]; then
         owntone_start_streaming_the_pipe
     fi
+}
+
+audio_switch_to() {
+    _target=$1; _label=$2
+    audio_route_to "$_target"
     notify-send 'Output' "$_label" >/dev/null 2>&1 || true
 }
 

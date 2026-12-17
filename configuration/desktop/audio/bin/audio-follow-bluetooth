@@ -9,7 +9,9 @@
 # A Bluetooth device that connects is a new PipeWire sink; this watches the
 # sink events and routes to any bluez sink that appears. A profile change
 # on a connected device recreates its sink, which just re-routes to the
-# same device. Runs as a user service, after pipewire-pulse.
+# same device, without announcing it: dictating through headphones changes
+# their profile twice per sentence. Runs as a user service, after
+# pipewire-pulse.
 #
 # It also starts the music again after headphones finish being a
 # microphone. Headphones carry a microphone only in headset mode; when the
@@ -20,6 +22,12 @@
 # the moments around that switch is told to play again. Going into headset
 # mode is left alone: something is about to record, and whatever paused
 # the music for that meant to.
+#
+# And it gets headphones out of headset mode when they are stuck there.
+# When a switch of mode fails partway, PipeWire can go on reporting
+# high-fidelity mode while the sound is still in call quality, and
+# WirePlumber, believing it, never switches back. So after each recording
+# this looks at the sink itself and asks for high-fidelity mode until it is.
 set -eu
 
 . "$HOME/.local/bin/_audio-sinks"
@@ -39,6 +47,40 @@ sink_plays_in_high_fidelity() {
         END                                        { exit !found }'
 }
 
+bluetooth_sink() {
+    pactl list sinks short 2>/dev/null | awk '$2 ~ /^bluez_output\./ { print $2; exit }'
+}
+
+bluetooth_card() {
+    pactl list cards short 2>/dev/null | awk '$2 ~ /^bluez_card\./ { print $2; exit }'
+}
+
+bluetooth_microphone_is_recording() {
+    _microphones=$(pactl list sources short 2>/dev/null | awk '$2 ~ /^bluez_input\./ { print $1 }')
+    [ -n "$_microphones" ] || return 1
+    pactl list source-outputs short 2>/dev/null | awk '{ print $2 }' | grep -qxF "$_microphones"
+}
+
+seconds_wireplumber_needs_to_leave_headset_mode=3
+seconds_between_attempts=3
+attempts_to_leave_headset_mode=20
+
+leave_headset_mode_if_stuck() {
+    sleep "$seconds_wireplumber_needs_to_leave_headset_mode"
+    _attempts_left=$attempts_to_leave_headset_mode
+    while [ "$_attempts_left" -gt 0 ]; do
+        _card=$(bluetooth_card)
+        [ -n "$_card" ] || return 0
+        if bluetooth_microphone_is_recording; then return 0; fi
+        _sink=$(bluetooth_sink)
+        if [ -n "$_sink" ] && sink_plays_in_high_fidelity "$_sink"; then return 0; fi
+        echo "stuck in headset mode; asking $_card for high fidelity"
+        pactl set-card-profile "$_card" a2dp-sink 2>/dev/null || true
+        _attempts_left=$((_attempts_left - 1))
+        sleep "$seconds_between_attempts"
+    done
+}
+
 seconds_a_switch_of_mode_can_take=8
 seconds_a_pause_can_lead_the_sink_going_away=1
 seconds_a_pause_can_trail_the_new_sink=2
@@ -48,6 +90,7 @@ bluetooth_sink_went_away_at=0
 resume_players_paused_until=0
 # One "<player> <second it paused>" line per player, the latest pause only.
 pauses=''
+headset_mode_check=''
 
 note_pause() {
     pauses=$(printf '%s\n' "$pauses" | awk -v player="$1" '$1 != player && NF'; printf '%s %s\n' "$1" "$2")
@@ -82,6 +125,12 @@ sound_and_player_events | while read -r source second third kind index; do
     fi
 
     event=$second
+    if [ "$kind" = source-output ] && [ "$event" = "'remove'" ]; then
+        if [ -n "$headset_mode_check" ]; then kill "$headset_mode_check" 2>/dev/null || true; fi
+        leave_headset_mode_if_stuck &
+        headset_mode_check=$!
+        continue
+    fi
     [ "$kind" = sink ] || continue
     index=${index#\#}
     if [ "$event" = "'remove'" ]; then
@@ -99,10 +148,13 @@ sound_and_player_events | while read -r source second third kind index; do
         *) continue ;;
     esac
     bluetooth_sink_indexes=$(printf '%s\n%s\n' "$bluetooth_sink_indexes" "$index")
-    audio_switch_to "$sink" "$(label_for "$sink")" || true
+    if [ $((now - bluetooth_sink_went_away_at)) -gt "$seconds_a_switch_of_mode_can_take" ]; then
+        audio_switch_to "$sink" "$(label_for "$sink")" || true
+        continue
+    fi
 
-    if [ $((now - bluetooth_sink_went_away_at)) -le "$seconds_a_switch_of_mode_can_take" ] \
-       && sink_plays_in_high_fidelity "$sink"; then
+    audio_route_to "$sink" || true
+    if sink_plays_in_high_fidelity "$sink"; then
         resume_players_paused_since $((bluetooth_sink_went_away_at - seconds_a_pause_can_lead_the_sink_going_away))
         resume_players_paused_until=$((now + seconds_a_pause_can_trail_the_new_sink))
     fi
