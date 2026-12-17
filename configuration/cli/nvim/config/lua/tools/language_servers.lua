@@ -17,6 +17,12 @@ local function upstream_config(server_name)
   return dofile(path)
 end
 
+local loaded_upstream_tsc
+local function upstream_tsc()
+  loaded_upstream_tsc = loaded_upstream_tsc or upstream_config("tsc")
+  return loaded_upstream_tsc
+end
+
 return {
   lua_ls = {
     settings = {
@@ -86,6 +92,15 @@ return {
   -- Auto-imports use the project's path aliases, as for ts_ls above;
   -- the native server reads the editor-style settings sections.
   tsc = {
+    cmd = function(dispatchers, config)
+      return upstream_tsc().cmd(dispatchers, config)
+    end,
+    root_dir = function(bufnr, on_dir)
+      local has_older_typescript = vim.fs.root(bufnr, "node_modules/typescript/lib/tsserver.js")
+      if not has_older_typescript then
+        upstream_tsc().root_dir(bufnr, on_dir)
+      end
+    end,
     settings = {
       typescript = { preferences = { importModuleSpecifier = "non-relative" } },
       javascript = { preferences = { importModuleSpecifier = "non-relative" } },
