@@ -204,6 +204,12 @@ dotfiles automatically — just remember to commit.
     - Keep paste-back only for genuinely-tiny output (one short
       line that's faster to read than to fopen).
 
+- **Make browser pages dark.** Any page you build for me to look at in
+  the browser — a diagram, gallery, comparison, or other local HTML —
+  has a dark background, always. Don't make a light version or follow
+  the system setting. This doesn't apply to a product's own UI, which
+  follows that product's design.
+
 - **Open browser previews as a tab, never a new window.** When you
   build something for me to look at — a generated gallery, a
   comparison page, any local HTML — run `chromium <url>` with no
