@@ -118,10 +118,23 @@ if [ "$cache_stale" -eq 1 ] && [ "$lock_alive" -eq 0 ]; then
         elif [ "$fw" -gt 0 ]; then
             tooltip="Firmware update available"
         fi
+        # What the last update could not finish until the person does
+        # something goes under the counts, one line each, so a badge that
+        # is still lit after updating says what it is waiting for.
+        waiting_on_you=""
+        [ -x "$HOME/.local/bin/updates-waiting-on-you" ] \
+            && waiting_on_you=$(timeout 30 "$HOME/.local/bin/updates-waiting-on-you" 2>/dev/null)
+        if [ -n "$waiting_on_you" ] && [ -n "$tooltip" ]; then
+            tooltip="$tooltip
+$waiting_on_you"
+        elif [ -n "$waiting_on_you" ]; then
+            tooltip="$waiting_on_you"
+        fi
         if [ -z "$tooltip" ]; then
             : > "$CACHE"
         else
-            printf '{"text":"","tooltip":"%s"}\n' "$tooltip" > "$CACHE"
+            jq --compact-output --null-input --arg badge "" --arg tooltip "$tooltip" \
+                '{text: $badge, tooltip: $tooltip}' > "$CACHE"
         fi
         "$HOME/.local/bin/refresh-updates-badge"
     ) >/dev/null 2>&1 &

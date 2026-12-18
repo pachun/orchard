@@ -96,4 +96,11 @@ sudo tee "$INITIAL_PREFERENCES" >/dev/null <<'EOF'
 }
 EOF
 
-ruby "$HERE/disable-auto-picture-in-picture.rb"
+EXIT_STATUS_WHEN_CHROMIUM_IS_OPEN=75
+ruby "$HERE/disable-auto-picture-in-picture.rb" || {
+  why_it_stopped=$?
+  if [ "$why_it_stopped" -eq "$EXIT_STATUS_WHEN_CHROMIUM_IS_OPEN" ]; then
+    bash "$TOOLS/waiting-on-you.sh" "Quit Chromium, then update again"
+  fi
+  exit "$why_it_stopped"
+}

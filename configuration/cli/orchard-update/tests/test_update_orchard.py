@@ -16,6 +16,12 @@ echo "$feature" >> "$HOME/installers-run"
 
 INSTALLER_THAT_FAILS = INSTALLER_THAT_LOGS_ITS_FEATURE + "exit 1\n"
 
+INSTALLER_THAT_WAITS_FOR_THE_BROWSER_TO_CLOSE = (
+    INSTALLER_THAT_LOGS_ITS_FEATURE
+    + 'echo "Quit the browser, then update again" > "$WHAT_THIS_INSTALLER_IS_WAITING_FOR"\n'
+    + "exit 1\n"
+)
+
 
 class UpdateOrchardTest(unittest.TestCase):
     def setUp(self):
@@ -165,6 +171,39 @@ class UpdateOrchardTest(unittest.TestCase):
 
         self.assertEqual(self.installers_run(), ["cli/shell", "cli/shell"])
         self.assertEqual(pending, [])
+
+    def test_says_what_a_waiting_installer_needs_from_you(self):
+        self.update_orchard("mark-applied")
+        self.write_feature("cli/shell", installer=INSTALLER_THAT_WAITS_FOR_THE_BROWSER_TO_CLOSE)
+        self.push_from_another_machine("Set the browser up from the shell")
+
+        self.update_orchard(check=False)
+        waiting_on_you = self.update_orchard("waiting-on-you").stdout.splitlines()
+
+        self.assertEqual(waiting_on_you, ["Quit the browser, then update again"])
+
+    def test_waits_on_you_for_nothing_when_an_installer_just_failed(self):
+        self.update_orchard("mark-applied")
+        self.write_feature("cli/shell", installer=INSTALLER_THAT_FAILS)
+        self.push_from_another_machine("Break the shell installer")
+
+        self.update_orchard(check=False)
+        waiting_on_you = self.update_orchard("waiting-on-you").stdout.splitlines()
+
+        self.assertEqual(waiting_on_you, [])
+
+    def test_stops_waiting_on_you_once_the_installer_succeeds(self):
+        self.update_orchard("mark-applied")
+        self.write_feature("cli/shell", installer=INSTALLER_THAT_WAITS_FOR_THE_BROWSER_TO_CLOSE)
+        self.push_from_another_machine("Set the browser up from the shell")
+        self.update_orchard(check=False)
+        self.write_feature("cli/shell")
+        self.push_from_another_machine("Stop needing the browser closed")
+
+        self.update_orchard()
+        waiting_on_you = self.update_orchard("waiting-on-you").stdout.splitlines()
+
+        self.assertEqual(waiting_on_you, [])
 
     def test_keeps_uncommitted_work_in_the_checkout(self):
         self.update_orchard("mark-applied")

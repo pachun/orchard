@@ -3,6 +3,7 @@ require "tempfile"
 
 BLOCK_CONTENT_SETTING = 2
 AUTO_PICTURE_IN_PICTURE = "auto_picture_in_picture"
+EXIT_STATUS_WHEN_CHROMIUM_IS_OPEN = 75
 
 def block_auto_picture_in_picture(preferences)
   profile = preferences["profile"] ||= {}
@@ -18,7 +19,8 @@ def require_closed_chromium(directory)
   lock = File.join(directory, "SingletonLock")
   return unless File.exist?(lock) || File.symlink?(lock)
 
-  abort "Quit Chromium completely, then run: ruby #{File.expand_path(__FILE__)}"
+  warn "Quit Chromium completely, then run: ruby #{File.expand_path(__FILE__)}"
+  exit EXIT_STATUS_WHEN_CHROMIUM_IS_OPEN
 end
 
 def disable_auto_picture_in_picture(directory)

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The last thing system-update prints: what it could not finish until you
+# do something, so the updates badge staying lit afterwards is no puzzle.
+set -euo pipefail
+
+waiting_on_you="$("$HOME/.local/bin/updates-waiting-on-you")"
+
+echo
+if [ -z "$waiting_on_you" ]; then
+  echo "--- Done: nothing is waiting on you. ---"
+else
+  echo "--- Not finished. Waiting on you: ---"
+  printf '%s\n' "$waiting_on_you" | sed 's/^/  • /'
+fi

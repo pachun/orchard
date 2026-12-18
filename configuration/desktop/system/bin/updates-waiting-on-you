@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# What an update could not finish until you do something, one line each,
+# addressed to you. Nothing when the next system-update can finish on its
+# own. Read by say-what-the-update-left-for-you at the end of
+# system-update and by the updates badge's tooltip, so the badge staying
+# lit after an update explains itself.
+set -euo pipefail
+
+UPDATE_ORCHARD="$HOME/.local/bin/update-orchard"
+
+# https://github.com/fwupd/fwupd/blob/main/libfwupd/fwupd-enums.h
+FWUPD_UPDATE_IS_PENDING=1
+FWUPD_UPDATE_NEEDS_A_REBOOT=4
+FWUPD_PROBLEM_NO_CHARGER=require-ac-power
+
+what_orchard_installers_wait_for() {
+  [ -x "$UPDATE_ORCHARD" ] || return 0
+  "$UPDATE_ORCHARD" waiting-on-you
+}
+
+a_firmware_update_is_staged_for_the_next_restart() {
+  fwupdmgr get-history --json 2>/dev/null \
+    | jq --exit-status \
+         --argjson pending "$FWUPD_UPDATE_IS_PENDING" \
+         --argjson needs_a_reboot "$FWUPD_UPDATE_NEEDS_A_REBOOT" \
+         'any(.Devices[]?; .UpdateState == $pending or .UpdateState == $needs_a_reboot)' \
+         >/dev/null
+}
+
+a_firmware_update_is_held_back_by_battery_power() {
+  fwupdmgr get-updates --json 2>/dev/null \
+    | jq --exit-status --arg no_charger "$FWUPD_PROBLEM_NO_CHARGER" \
+         'any(.Devices[]?; (.Problems // []) | index($no_charger))' \
+         >/dev/null
+}
+
+what_firmware_waits_for() {
+  command -v fwupdmgr >/dev/null || return 0
+  if a_firmware_update_is_staged_for_the_next_restart; then
+    echo "Restart to install the firmware update"
+  elif a_firmware_update_is_held_back_by_battery_power; then
+    echo "Connect the charger, then update again to install the firmware update"
+  fi
+}
+
+what_orchard_installers_wait_for
+what_firmware_waits_for

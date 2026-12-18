@@ -4,6 +4,7 @@
 #
 #   update-orchard                pull, then apply what changed
 #   update-orchard pending        what is not applied yet, one per line
+#   update-orchard waiting-on-you what you have to do before the rest applies
 #   update-orchard mark-applied   record that everything checked out is applied
 #
 # Pulling is not the same as applying. tools/sync_orchard.rb fast-forwards
@@ -14,6 +15,13 @@
 # command, and never how far the checkout is behind origin. Features
 # whose installer failed are kept beside it, in features-to-retry.
 #
+# An installer that cannot finish until the person does something (quits
+# an app, plugs something in) writes that, as one line telling them what
+# to do, to the file named by $WHAT_THIS_INSTALLER_IS_WAITING_FOR and
+# exits non-zero; tools/waiting-on-you.sh does the writing. Those lines
+# are kept in waiting-on-you, for the end of system-update and the
+# updates badge to show.
+#
 # Only fast-forwards. Local work in the checkout is left as it is; if git
 # cannot fast-forward around it, the pull is skipped and what is already
 # checked out is still applied.
@@ -22,6 +30,7 @@ set -euo pipefail
 ORCHARD="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && pwd)"
 APPLIED_COMMIT_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/applied-commit"
 FEATURES_TO_RETRY_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/features-to-retry"
+WAITING_ON_YOU_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/waiting-on-you"
 MODE_RECORD="${XDG_CONFIG_HOME:-$HOME/.config}/orchard/mode"
 FEATURES=configuration
 
@@ -92,6 +101,16 @@ record_features_to_retry() {
   printf '%s\n' "$@" | grep . > "$FEATURES_TO_RETRY_RECORD" || true
 }
 
+forget_what_installers_were_waiting_for() {
+  mkdir -p "$(dirname "$WAITING_ON_YOU_RECORD")"
+  : > "$WAITING_ON_YOU_RECORD"
+}
+
+install_feature() {
+  WHAT_THIS_INSTALLER_IS_WAITING_FOR="$WAITING_ON_YOU_RECORD" \
+    bash "$ORCHARD/$1/install.sh"
+}
+
 features_to_apply_since() {
   { features_changed_since "$1"; features_to_retry; } | sort -u
 }
@@ -107,11 +126,12 @@ remove_links_to_files_orchard_no_longer_has() {
 # features that did install are not run again because of it.
 apply_features_changed_since() {
   local feature failed=()
+  forget_what_installers_were_waiting_for
   for feature in $(features_to_apply_since "$1"); do
     applies_to_this_machine "$feature" || continue
     [ -f "$ORCHARD/$feature/install.sh" ] || continue
     echo "update-orchard: applying ${feature#"$FEATURES"/}"
-    bash "$ORCHARD/$feature/install.sh" || failed+=("$feature")
+    install_feature "$feature" || failed+=("$feature")
   done
   remove_links_to_files_orchard_no_longer_has
   record_features_to_retry "${failed[@]}"
@@ -133,6 +153,7 @@ update() {
 mark_everything_applied() {
   record_as_applied "$(checked_out_commit)"
   record_features_to_retry
+  forget_what_installers_were_waiting_for
 }
 
 # Commits that change no feature have nothing to apply, so they are not
@@ -150,14 +171,19 @@ pending() {
   done
 }
 
+waiting_on_you() {
+  cat "$WAITING_ON_YOU_RECORD" 2>/dev/null || true
+}
+
 usage() {
-  sed -n '5,7s/^# *//p' "${BASH_SOURCE[0]}" >&2
+  sed -n '5,8s/^# *//p' "${BASH_SOURCE[0]}" >&2
   exit 2
 }
 
 case "${1:-update}" in
-  update)       update ;;
-  pending)      pending ;;
-  mark-applied) mark_everything_applied ;;
-  *)            usage ;;
+  update)         update ;;
+  pending)        pending ;;
+  waiting-on-you) waiting_on_you ;;
+  mark-applied)   mark_everything_applied ;;
+  *)              usage ;;
 esac

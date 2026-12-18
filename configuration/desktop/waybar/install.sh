@@ -26,7 +26,7 @@ if git_build_of_waybar_is_installed; then
 fi
 
 bash "$TOOLS/install-packages.sh" \
-    waybar ttf-nerd-fonts-symbols-mono pacman-contrib
+    waybar ttf-nerd-fonts-symbols-mono pacman-contrib jq
 
 bash "$TOOLS/install-yay.sh"
 bash "$TOOLS/aur-install.sh" ttf-phosphor-icons
