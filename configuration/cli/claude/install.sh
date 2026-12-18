@@ -31,6 +31,10 @@ fi
 bash "$TOOLS/link.sh" "$HERE/config" "$HOME/.claude"
 bash "$HERE/setup-skills.sh"
 
+# Where CLAUDE.md tells Claude to save the diagrams it draws as browser
+# pages; the file browser's sidebar pins it.
+mkdir -p "$HOME/diagrams"
+
 MARKETPLACES=(
     anthropics/claude-plugins-official
 )

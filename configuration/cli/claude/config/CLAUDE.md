@@ -210,6 +210,14 @@ dotfiles automatically — just remember to commit.
   the system setting. This doesn't apply to a product's own UI, which
   follows that product's design.
 
+- **Save diagrams in `~/diagrams`.** When I ask for a diagram to look
+  at in the browser — a "Chrome diagram", an explainer page, a
+  comparison drawn as a page — write the HTML to
+  `~/diagrams/<descriptive-name>.html` and open it from there, not from
+  a temporary folder. Name the file the way you'd say what it shows
+  (`how-icloud-mail-differs.html`). The folder is pinned in the file
+  browser's sidebar, so that is where I go back to find one.
+
 - **Open browser previews as a tab, never a new window.** When you
   build something for me to look at — a generated gallery, a
   comparison page, any local HTML — run `chromium <url>` with no
