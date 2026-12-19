@@ -25,10 +25,10 @@ TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
 is_apple_silicon && exit 0
 
 # The AMD equivalents (Framework 13): radeonsi's VA-API decode lives in
-# libva-mesa-driver, Vulkan in vulkan-radeon; no intel-gpu-tools analogue
-# is needed.
+# mesa itself (Arch folded libva-mesa-driver into it), Vulkan in
+# vulkan-radeon; no intel-gpu-tools analogue is needed.
 if is_amd_cpu; then
-  packages=(libva-mesa-driver vulkan-radeon libva-utils)
+  packages=(mesa vulkan-radeon libva-utils)
 else
   packages=(intel-media-driver vulkan-intel libva-utils intel-gpu-tools)
 fi

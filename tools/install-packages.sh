@@ -40,17 +40,18 @@ if [ "${#free_to_install[@]}" -gt 0 ]; then
   sudo pacman -S --needed --noconfirm "${free_to_install[@]}"
 fi
 
-# A group's name is not a package and cannot be marked.
-packages_among() {
+# A group's name is not a package and cannot be marked. Neither is a name
+# another package provides (libva-mesa-driver, now part of mesa): pacman
+# installs the provider for it but refuses to mark the name, so what gets
+# marked is the package that is actually installed under each name.
+installed_packages_named_by() {
   local name
   for name in "$@"; do
-    if is_installed "$name"; then
-      printf '%s\n' "$name"
-    fi
+    pacman -Qq "$name" 2>/dev/null || true
   done
 }
 
-mapfile -t installed_by_name < <(packages_among "$@")
+mapfile -t installed_by_name < <(installed_packages_named_by "$@")
 if [ "${#installed_by_name[@]}" -gt 0 ]; then
   sudo pacman -D --asexplicit "${installed_by_name[@]}" >/dev/null
 fi
