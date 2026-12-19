@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Runs a command with the sudo password asked for once, before it starts,
+# and never again while it runs:
+#
+#   with-sudo-kept-authenticated <command> [arguments…]
+#
+# sudo forgets the password five minutes after it was last used. A long
+# stretch without sudo (an AUR package compiling, firmware downloading)
+# outlasts that, and the next sudo stops to ask again; left unanswered,
+# that prompt times out and the step it guarded is skipped. Using sudo
+# every minute keeps the five minutes from ever running out, only for as
+# long as the command runs, and without loosening sudoers for everything
+# else.
+set -euo pipefail
+
+SECONDS_BETWEEN_USES_OF_SUDO=60
+
+ask_for_the_password_until_it_is_right() {
+  until sudo -v; do
+    echo "Wrong password. Try again."
+  done
+}
+
+use_sudo_every_minute() {
+  while true; do
+    sudo -n true 2>/dev/null || true
+    sleep "$SECONDS_BETWEEN_USES_OF_SUDO"
+  done
+}
+
+ask_for_the_password_until_it_is_right
+use_sudo_every_minute &
+trap "kill $! 2>/dev/null" EXIT
+"$@"
