@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # What an update could not finish until you do something, one line each,
-# addressed to you. Nothing when the next system-update can finish on its
-# own. Read by say-what-the-update-left-for-you at the end of
+# addressed to you: what an installer is waiting for, and which
+# installers failed and on what error. Nothing when the next
+# system-update can finish on its own. Read by say-what-the-update-left-for-you at the end of
 # system-update and by the updates badge's tooltip, so the badge staying
 # lit after an update explains itself.
 set -euo pipefail
@@ -16,6 +17,11 @@ FWUPD_PROBLEM_NO_CHARGER=require-ac-power
 what_orchard_installers_wait_for() {
   [ -x "$UPDATE_ORCHARD" ] || return 0
   "$UPDATE_ORCHARD" waiting-on-you
+}
+
+which_orchard_installers_failed() {
+  [ -x "$UPDATE_ORCHARD" ] || return 0
+  "$UPDATE_ORCHARD" failed
 }
 
 a_firmware_update_is_staged_for_the_next_restart() {
@@ -44,4 +50,5 @@ what_firmware_waits_for() {
 }
 
 what_orchard_installers_wait_for
+which_orchard_installers_failed
 what_firmware_waits_for

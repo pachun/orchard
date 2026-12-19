@@ -46,7 +46,14 @@ class UpdatesWaitingOnYouTest(unittest.TestCase):
 
     def orchard_installers_wait_for(self, *what_you_have_to_do):
         lines = "".join(f"echo '{line}'\n" for line in what_you_have_to_do)
-        self.write_program("update-orchard", f'[ "$1" = waiting-on-you ] || exit 2\n{lines}')
+        self.write_program(
+            "update-orchard",
+            'case "$1" in\n'
+            f"waiting-on-you) {lines};;\n"
+            "failed) ;;\n"
+            "*) exit 2 ;;\n"
+            "esac\n",
+        )
 
     def updates_waiting_on_you(self):
         environment = {

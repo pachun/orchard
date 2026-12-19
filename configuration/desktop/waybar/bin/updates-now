@@ -97,10 +97,12 @@ if [ "$cache_stale" -eq 1 ] && [ "$lock_alive" -eq 0 ]; then
         fwupdmgr get-updates >/dev/null 2>&1 && fw=1
         # Orchard's own changes are counted apart from packages, and do not
         # wait for the batch: they are this desktop's configuration, not
-        # something a mirror snapshot holds back.
+        # something a mirror snapshot holds back. An installer being
+        # retried is not a change: it is named under the counts, with the
+        # error it failed on.
         orchard=0
         [ -x "$HOME/.local/bin/update-orchard" ] \
-            && orchard=$(timeout 30 "$HOME/.local/bin/update-orchard" pending 2>/dev/null | wc -l)
+            && orchard=$(timeout 30 "$HOME/.local/bin/update-orchard" new-changes 2>/dev/null | wc -l)
         pkgs=$((repo + aur + omarchy))
         tooltip=""
         if [ "$pkgs" -gt 0 ]; then
@@ -120,10 +122,13 @@ if [ "$cache_stale" -eq 1 ] && [ "$lock_alive" -eq 0 ]; then
         fi
         # What the last update could not finish until the person does
         # something goes under the counts, one line each, so a badge that
-        # is still lit after updating says what it is waiting for.
+        # is still lit after updating says what it is waiting for. Waybar
+        # reads the tooltip as Pango markup, and an installer's error can
+        # hold any character.
         waiting_on_you=""
         [ -x "$HOME/.local/bin/updates-waiting-on-you" ] \
-            && waiting_on_you=$(timeout 30 "$HOME/.local/bin/updates-waiting-on-you" 2>/dev/null)
+            && waiting_on_you=$(timeout 30 "$HOME/.local/bin/updates-waiting-on-you" 2>/dev/null \
+                | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
         if [ -n "$waiting_on_you" ] && [ -n "$tooltip" ]; then
             tooltip="$tooltip
 $waiting_on_you"

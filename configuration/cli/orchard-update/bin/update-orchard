@@ -4,7 +4,9 @@
 #
 #   update-orchard                pull, then apply what changed
 #   update-orchard pending        what is not applied yet, one per line
+#   update-orchard new-changes    the changes among those, without the retries
 #   update-orchard waiting-on-you what you have to do before the rest applies
+#   update-orchard failed         the installers that failed, and on what
 #   update-orchard mark-applied   record that everything checked out is applied
 #
 # Pulling is not the same as applying. tools/sync_orchard.rb fast-forwards
@@ -20,7 +22,10 @@
 # to do, to the file named by $WHAT_THIS_INSTALLER_IS_WAITING_FOR and
 # exits non-zero; tools/waiting-on-you.sh does the writing. Those lines
 # are kept in waiting-on-you, for the end of system-update and the
-# updates badge to show.
+# updates badge to show. An installer that fails without saying so has
+# the error it stopped on kept in why-installers-failed, shown in the
+# same two places, so an update that cannot finish says which installer
+# and why.
 #
 # Only fast-forwards. Local work in the checkout is left as it is; if git
 # cannot fast-forward around it, the pull is skipped and what is already
@@ -31,6 +36,7 @@ ORCHARD="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../.." && p
 APPLIED_COMMIT_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/applied-commit"
 FEATURES_TO_RETRY_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/features-to-retry"
 WAITING_ON_YOU_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/waiting-on-you"
+WHY_INSTALLERS_FAILED_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/orchard/why-installers-failed"
 MODE_RECORD="${XDG_CONFIG_HOME:-$HOME/.config}/orchard/mode"
 FEATURES=configuration
 
@@ -111,6 +117,36 @@ install_feature() {
     bash "$ORCHARD/$1/install.sh"
 }
 
+count_of_things_waiting_on_you() {
+  grep -c . "$WAITING_ON_YOU_RECORD" 2>/dev/null || true
+}
+
+without_what_a_terminal_would_interpret() {
+  sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | tr -d '\000-\037'
+}
+
+# pacman, yay and git all start the line that matters with "error"; an
+# installer that says nothing of the kind is told by the last thing it
+# printed.
+error_an_installer_stopped_on() {
+  local what_it_printed="$1" longest_error_worth_showing=160 error
+  error="$(grep -i '^error' "$what_it_printed" | tail -n 1 || true)"
+  [ -n "$error" ] || error="$(grep . "$what_it_printed" | tail -n 1 || true)"
+  [ -n "$error" ] || error="its installer printed nothing"
+  printf '%s\n' "$error" | without_what_a_terminal_would_interpret \
+    | cut -c "1-$longest_error_worth_showing"
+}
+
+record_why_installers_failed() {
+  mkdir -p "$(dirname "$WHY_INSTALLERS_FAILED_RECORD")"
+  printf '%s\n' "$@" | grep . > "$WHY_INSTALLERS_FAILED_RECORD" || true
+}
+
+why_installer_failed() {
+  awk -F '\t' -v feature="$1" '$1 == feature { print $2 }' \
+    "$WHY_INSTALLERS_FAILED_RECORD" 2>/dev/null || true
+}
+
 features_to_apply_since() {
   { features_changed_since "$1"; features_to_retry; } | sort -u
 }
@@ -125,16 +161,25 @@ remove_links_to_files_orchard_no_longer_has() {
 # A feature whose installer fails is retried next time, on its own: the
 # features that did install are not run again because of it.
 apply_features_changed_since() {
-  local feature failed=()
+  local feature failed=() why_each_failed=() what_it_printed waiting_on_you_before
+  what_it_printed="$(mktemp)"
   forget_what_installers_were_waiting_for
   for feature in $(features_to_apply_since "$1"); do
     applies_to_this_machine "$feature" || continue
     [ -f "$ORCHARD/$feature/install.sh" ] || continue
     echo "update-orchard: applying ${feature#"$FEATURES"/}"
-    install_feature "$feature" || failed+=("$feature")
+    waiting_on_you_before="$(count_of_things_waiting_on_you)"
+    if ! install_feature "$feature" 2>&1 | tee "$what_it_printed"; then
+      failed+=("$feature")
+      if [ "$(count_of_things_waiting_on_you)" = "$waiting_on_you_before" ]; then
+        why_each_failed+=("$feature"$'\t'"$(error_an_installer_stopped_on "$what_it_printed")")
+      fi
+    fi
   done
+  rm -f "$what_it_printed"
   remove_links_to_files_orchard_no_longer_has
   record_features_to_retry "${failed[@]}"
+  record_why_installers_failed "${why_each_failed[@]}"
   if [ "${#failed[@]}" -gt 0 ]; then
     echo "update-orchard: failed to apply, will retry: ${failed[*]#"$FEATURES"/}" >&2
     return 1
@@ -153,19 +198,25 @@ update() {
 mark_everything_applied() {
   record_as_applied "$(checked_out_commit)"
   record_features_to_retry
+  record_why_installers_failed
   forget_what_installers_were_waiting_for
 }
 
 # Commits that change no feature have nothing to apply, so they are not
 # worth an update on their own; they arrive with the next one that does.
-pending() {
-  local applied feature
+new_changes() {
+  local applied
   applied="$(applied_commit)"
   fetch_without_asking_for_anything
   in_orchard log --format=%s "$applied..HEAD" -- "$FEATURES"
   if has_a_branch_to_pull_from; then
     in_orchard log --format=%s 'HEAD..@{upstream}' -- "$FEATURES"
   fi
+}
+
+pending() {
+  local feature
+  new_changes
   for feature in $(features_to_retry); do
     echo "Retry ${feature#"$FEATURES"/}, whose installer failed"
   done
@@ -175,15 +226,32 @@ waiting_on_you() {
   cat "$WAITING_ON_YOU_RECORD" 2>/dev/null || true
 }
 
+# A feature being retried with no error on record either waits on the
+# person, which waiting-on-you already says, or failed before errors
+# were kept, and is still worth naming.
+failed() {
+  local feature why
+  for feature in $(features_to_retry); do
+    why="$(why_installer_failed "$feature")"
+    if [ -n "$why" ]; then
+      echo "${feature#"$FEATURES"/} failed to install: $why"
+    elif [ -z "$(waiting_on_you)" ]; then
+      echo "${feature#"$FEATURES"/} failed to install"
+    fi
+  done
+}
+
 usage() {
-  sed -n '5,8s/^# *//p' "${BASH_SOURCE[0]}" >&2
+  sed -n '5,10s/^# *//p' "${BASH_SOURCE[0]}" >&2
   exit 2
 }
 
 case "${1:-update}" in
   update)         update ;;
   pending)        pending ;;
+  new-changes)    new_changes ;;
   waiting-on-you) waiting_on_you ;;
+  failed)         failed ;;
   mark-applied)   mark_everything_applied ;;
   *)              usage ;;
 esac
