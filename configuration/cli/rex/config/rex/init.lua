@@ -193,9 +193,9 @@ rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
 rex.bind(prefix .. "t", "session.switch")
 rex.bind(prefix .. "s", "go_to_session")
 
--- tmux's own keys for these: $ names the session, and ( and ) step to
--- the session before and after.
-rex.bind(prefix .. "shift+4", "session.rename")
+-- r renames the session. ( and ) step to the session before and after,
+-- which are tmux's own keys for it.
+rex.bind(prefix .. "r", "session.rename")
 rex.bind(prefix .. "shift+9", "session.previous")
 rex.bind(prefix .. "shift+0", "session.next")
 
@@ -208,7 +208,7 @@ rex.bind("super+v", "pane.paste")
 -- out from the left as Neovim's file browser does on Space e f, so it
 -- has that key's letters.
 rex.bind(prefix .. "e>f", "client.sidebar.toggle")
-rex.bind(prefix .. "r", "reload_keys")
+rex.bind(prefix .. "shift+r", "reload_keys")
 
 -- Ctrl+A now starts every sequence above and no longer reaches the
 -- terminal by itself; twice sends one, for the start of a shell line.
