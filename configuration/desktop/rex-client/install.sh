@@ -6,10 +6,16 @@
 #
 # Rex Rune is published in its author's own signed pacman repository
 # rather than Arch's or the AUR, so system updates keep it current.
+# It is drawn in Ghostty's font and the active orchard theme's colors,
+# so the fonts and themes installers run first whatever order this one
+# runs in.
 # Idempotent.
 set -euo pipefail
 TOOLS="${TOOLS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/tools}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+bash "$HERE/../fonts/install.sh"
+bash "$HERE/../themes/install.sh"
 
 REPOSITORY_NAME=rex-linux
 REPOSITORY_SERVER='https://pkg.shuv.dev/arch/$arch'
@@ -75,5 +81,61 @@ package_list_is_downloaded || download_only_this_package_list
 
 bash "$TOOLS/install-packages.sh" rex-rune-bin jq
 
+# Rex Rune reads a theme from any Ghostty-format file in its themes
+# folder, and the active orchard theme's palette is one. Linked there,
+# it gives Rex Rune the colors Ghostty has. Rex Rune reads it only as it
+# starts, so set-theme reopens an open window with restart-rex-rune.
+SETTINGS_FOLDER="$HOME/.config/rex-rune"
+mkdir -p "$SETTINGS_FOLDER/themes"
+ln -sfn "$HOME/.config/orchard-themes/active/palette" "$SETTINGS_FOLDER/themes/orchard.conf"
+
+# Rex Rune keeps its preferences in the same file as what it remembers
+# (saved hosts, the last session, the window's size), so the file cannot
+# be linked from here. Only these preferences are set in it: the orchard
+# theme for both the window and its terminals, and the font and size
+# Ghostty is set to, so the two terminals read the same. Matching the
+# system's light or dark appearance is off because it would pick one of
+# Rex Rune's own themes over the orchard one.
+SETTINGS="$SETTINGS_FOLDER/workspace.json"
+GHOSTTY_SETTINGS="$HERE/../ghostty/config/config"
+
+# Ghostty lists its fallback fonts under the same key; the first is the
+# one text is drawn in.
+ghostty_is_set_to() {
+  sed -n "s/^$1 *= *//p" "$GHOSTTY_SETTINGS" 2>/dev/null | head -1 | tr -d '"'
+}
+
+THEME_PREFERENCES='{
+  chrome_theme: "custom:orchard",
+  terminal_theme: "follow_chrome",
+  match_system_appearance: false
+}'
+
+GHOSTTY_FONT=$(ghostty_is_set_to font-family)
+GHOSTTY_FONT_SIZE=$(ghostty_is_set_to font-size)
+if [ -n "$GHOSTTY_FONT" ] && [ -n "$GHOSTTY_FONT_SIZE" ]; then
+  FONT_PREFERENCES=$(jq -nc --arg font "$GHOSTTY_FONT" --argjson size "$GHOSTTY_FONT_SIZE" \
+    '{font_family: $font, font_size: $size, font_size_unit: "pt"}')
+else
+  FONT_PREFERENCES='{}'
+fi
+
+PREFERENCES="($THEME_PREFERENCES * $FONT_PREFERENCES)"
+
+preferences_are_saved() {
+  jq -e ". * $PREFERENCES == ." "$SETTINGS" >/dev/null 2>&1
+}
+
+save_the_preferences() {
+  local settings_with_the_preferences
+  [ -f "$SETTINGS" ] || echo '{}' >"$SETTINGS"
+  settings_with_the_preferences=$(mktemp "$SETTINGS.XXXXXX")
+  jq ". * $PREFERENCES" "$SETTINGS" >"$settings_with_the_preferences"
+  mv "$settings_with_the_preferences" "$SETTINGS"
+}
+
+preferences_are_saved || save_the_preferences
+
+bash "$TOOLS/link.sh" "$HERE/bin" "$HOME/.local/bin"
 bash "$TOOLS/link.sh" "$HERE/launcher" "$HOME/.config/launcher"
 bash "$TOOLS/link.sh" "$HERE/zsh" "$HOME/.config/zsh/zshrc.d/desktop"

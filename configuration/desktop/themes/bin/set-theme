@@ -232,4 +232,11 @@ if [ -x "$HOME/.local/bin/render-apple-tv-remote-theme" ]; then
     ) &
 fi
 
+# Rex Rune cannot be told to read its theme again, so an open window is
+# closed and reopened where it was (see restart-rex-rune). Its sessions
+# run on the Rex server and carry on.
+if [ -x "$HOME/.local/bin/restart-rex-rune" ]; then
+    "$HOME/.local/bin/restart-rex-rune" >/dev/null 2>&1 &
+fi
+
 notify-send "Theme" "Switched to $("$HOME/.local/bin/theme-display-name" "$target")" >/dev/null 2>&1 || true

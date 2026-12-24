@@ -1,0 +1,76 @@
+#!/bin/sh
+# Close Rex Rune and open it again where it was. It reads its theme only
+# as it starts or when its theme picker is opened by hand, and nothing
+# outside it can ask for either, so a new orchard theme reaches an open
+# window only this way. The sessions live on the Rex server and are not
+# touched; the window comes back on the same host and session.
+#
+# Hyprland gives every new window an empty space of its own, so the new
+# window is opened on the space the old one was on and put back there if
+# it lands anywhere else, and whoever switched the theme stays on the
+# space they were on. Does nothing when Rex Rune is not open.
+set -eu
+
+[ -n "${WAYLAND_DISPLAY:-}" ] || exit 0
+
+window_class=dev.shuv.rex-rune
+polls_per_second=10
+seconds_to_wait_for_it_to_close=5
+seconds_to_wait_for_it_to_open=10
+
+open_window() {
+    hyprctl clients -j \
+        | jq -c --arg class "$window_class" 'first(.[] | select(.class == $class)) // empty'
+}
+
+space_you_are_on() {
+    hyprctl activeworkspace -j | jq -r '.name'
+}
+
+wait_until() {
+    condition="$1"
+    polls_left=$(($2 * polls_per_second))
+    until "$condition"; do
+        [ "$polls_left" -gt 0 ] || return 1
+        sleep "0.$((10 / polls_per_second))"
+        polls_left=$((polls_left - 1))
+    done
+}
+
+it_has_closed() {
+    ! pgrep -x rex-rune >/dev/null
+}
+
+it_has_opened() {
+    [ -n "$(open_window)" ]
+}
+
+window=$(open_window)
+[ -n "$window" ] || exit 0
+
+address=$(printf '%s' "$window" | jq -r '.address')
+space_it_was_on=$(printf '%s' "$window" | jq -r '.workspace.name')
+space_you_were_on=$(space_you_are_on)
+
+hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null
+wait_until it_has_closed "$seconds_to_wait_for_it_to_close" || pkill -x rex-rune || true
+wait_until it_has_closed "$seconds_to_wait_for_it_to_close" || {
+    echo "restart-rex-rune: Rex Rune did not close; leaving it as it is" >&2
+    exit 1
+}
+
+hyprctl dispatch "hl.dsp.exec_cmd(\"rex-rune\", { workspace = \"$space_it_was_on silent\" })" >/dev/null
+wait_until it_has_opened "$seconds_to_wait_for_it_to_open" || {
+    echo "restart-rex-rune: Rex Rune did not open again" >&2
+    exit 1
+}
+
+window=$(open_window)
+address=$(printf '%s' "$window" | jq -r '.address')
+space_it_is_on=$(printf '%s' "$window" | jq -r '.workspace.name')
+if [ "$space_it_is_on" != "$space_it_was_on" ]; then
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$space_it_was_on\", window = \"address:$address\", follow = false })" >/dev/null
+fi
+if [ "$(space_you_are_on)" != "$space_you_were_on" ]; then
+    hyprctl dispatch "hl.dsp.focus({ workspace = \"$space_you_were_on\" })" >/dev/null
+fi
