@@ -75,7 +75,8 @@ local function aProgramThatUsesTheseKeysIsInFront(ctx)
   return false
 end
 
-local keyThatMoves = { left = "ctrl+h", down = "ctrl+j", up = "ctrl+k", right = "ctrl+l" }
+-- What a terminal sends a program for Ctrl+H, Ctrl+J, Ctrl+K and Ctrl+L.
+local whatTheKeySends = { left = "\8", down = "\10", up = "\11", right = "\12" }
 
 rex.action({
   name = "move_between_panes",
@@ -83,9 +84,9 @@ rex.action({
   args = { direction = "string" },
   run = function(ctx, args)
     if aProgramThatUsesTheseKeysIsInFront(ctx) then
-      rex.block.call(terminal, "input", {
+      rex.block.call(terminal, "write", {
         block_id = ctx.block_id,
-        parts = { { key = keyThatMoves[args.direction] } },
+        data = whatTheKeySends[args.direction],
       })
     else
       rex.session.focus_direction({ direction = args.direction })
