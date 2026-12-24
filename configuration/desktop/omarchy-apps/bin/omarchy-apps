@@ -54,9 +54,17 @@ recipe_version() {
     _ "$1/PKGBUILD"
 }
 
+# A recipe that builds several packages names each one's install script
+# inside that package's function, where sourcing the recipe doesn't see it.
+install_scripts_named_inside_package_functions() {
+  sed -n 's/^[[:space:]]\+install=//p' "$1/PKGBUILD" | tr -d "\"'"
+}
+
 files_the_recipe_expects_beside_it() {
-  bash -c 'source "$1"; printf "%s\n" "${install:-}" "${source[@]}"' _ "$1/PKGBUILD" \
-    | grep -v '://' | grep . || true
+  {
+    bash -c 'source "$1"; printf "%s\n" "${install:-}" "${source[@]}"' _ "$1/PKGBUILD"
+    install_scripts_named_inside_package_functions "$1"
+  } | grep -v '://' | grep . | sort -u || true
 }
 
 fetch_files_beside_recipe() {

@@ -1,0 +1,14 @@
+# Intel's driver source includes a header for an HDMI capture bridge
+# (media/i2c/lt6911uxe.h) whenever the kernel has that bridge's driver
+# turned on. Arch's kernel does, without shipping the header; Omarchy's
+# doesn't. The bridge is not in this laptop, so its support is switched off
+# in the source DKMS builds from. A release that words the check differently
+# fails here rather than at the next kernel update.
+eval "omarchy_$(declare -f package_intel-ipu7-drivers-dkms)"
+package_intel-ipu7-drivers-dkms() {
+  omarchy_package_intel-ipu7-drivers-dkms
+  local driver_source="${pkgdir}/usr/src/ipu7-drivers-${pkgver}"
+  local bridge_check='IS_ENABLED(CONFIG_VIDEO_LT6911UXE)'
+  grep -rlF "$bridge_check" "$driver_source" | xargs sed -i "s/$bridge_check/0/g"
+  ! grep -rqF "$bridge_check" "$driver_source"
+}

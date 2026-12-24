@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Turn the IPU7 webcam on or off on demand. The relay feeds the flipped
-# /dev/video33 device that browsers and meeting apps use; while it's off the
-# camera is fully powered down (LED off). No argument prints the state.
-#
-# Note: libcamera apps (qcam, or anything using the PipeWire camera portal)
-# open the sensor directly and don't need this — but they see the raw,
-# upside-down feed. This relay is what makes it right-side-up for V4L2 apps.
+# The IPU7 webcam powers up by itself whenever an app opens it and powers
+# down (LED off) when the last one closes it. `camera off` takes the camera
+# away from every app until `camera on` or the next boot; no argument
+# prints the state. On and off ask for the password: the relay is a system
+# service.
+relay=v4l2-relayd@ipu7.service
 case "${1:-status}" in
-  on)  systemctl --user start ipu7-camera-relay.service && echo "camera on (/dev/video33 live)" ;;
-  off) systemctl --user stop  ipu7-camera-relay.service && echo "camera off" ;;
-  *)   systemctl --user is-active ipu7-camera-relay.service ;;
+  on)  systemctl start "$relay" && echo "camera available to apps" ;;
+  off) systemctl stop "$relay" && echo "camera blocked for every app" ;;
+  *)   systemctl is-active "$relay" ;;
 esac
