@@ -111,6 +111,18 @@ THEME_PREFERENCES='{
   match_system_appearance: false
 }'
 
+# Rex Rune can run this machine's Rex keys in a session on another
+# machine by relaying each one through this machine's server, and it
+# refuses the relay whenever another is in flight or a connection has
+# just changed. Every orchard machine has the same keys in its own
+# server (cli/rex), so each session's own server runs them instead.
+#
+# A key that asks a question (the session list) opens it at once only
+# outside the ten seconds after one was cancelled; inside them the
+# question waits as a chip in the toolbar to be clicked. That wait is
+# off, so the key always opens what it asks.
+KEY_PREFERENCES='{ local_rex_config: false, prompt_cancel_cooldown: false }'
+
 GHOSTTY_FONT=$(ghostty_is_set_to font-family)
 GHOSTTY_FONT_SIZE=$(ghostty_is_set_to font-size)
 if [ -n "$GHOSTTY_FONT" ] && [ -n "$GHOSTTY_FONT_SIZE" ]; then
@@ -120,7 +132,7 @@ else
   FONT_PREFERENCES='{}'
 fi
 
-PREFERENCES="($THEME_PREFERENCES * $FONT_PREFERENCES)"
+PREFERENCES="($THEME_PREFERENCES * $KEY_PREFERENCES * $FONT_PREFERENCES)"
 
 preferences_are_saved() {
   jq -e ". * $PREFERENCES == ." "$SETTINGS" >/dev/null 2>&1
