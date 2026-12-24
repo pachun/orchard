@@ -224,8 +224,8 @@ end
 
 -- The sidebar maps every machine, its sessions and their tabs. It slides
 -- out from the left as Neovim's file browser does on Space e f, so it
--- has that key's letters.
-rex.bind(prefix .. "e>f", "client.sidebar.toggle")
+-- has that key's last letter.
+rex.bind(prefix .. "f", "client.sidebar.toggle")
 rex.bind(prefix .. "shift+r", "reload_keys")
 
 -- Ctrl+A now starts every sequence above and no longer reaches the
