@@ -59,6 +59,12 @@ keep_sudo_alive_until_done() {
 authenticate_sudo
 keep_sudo_alive_until_done
 
+# Installers leave here what the person may want to set once everything
+# is installed (tools/suggest-at-the-end.sh); it is all shown together
+# below, where it will be read.
+export SUGGESTIONS_FOR_THE_END
+SUGGESTIONS_FOR_THE_END="$(mktemp)"
+
 # Phase 2: run the actual installs unattended.
 for d in "$HERE/configuration/cli"/*/; do
   bash "$d/install.sh"
@@ -82,9 +88,25 @@ bash "$HERE/configuration/cli/orchard-update/bin/update-orchard" mark-applied
 find "$HOME/.config" "$HOME/.local" "$HOME/.claude" -xtype l -lname "$HERE/*" -delete 2>/dev/null || true
 find "$HOME" -maxdepth 1 -xtype l -lname "$HERE/*" -delete 2>/dev/null || true
 
+show_what_installers_suggested() {
+  [ -s "$SUGGESTIONS_FOR_THE_END" ] || return 1
+  printf '\nEverything is installed. You may also want to:\n\n'
+  sed 's/^/  - /' "$SUGGESTIONS_FOR_THE_END"
+  printf '\n'
+}
+
+wait_until_the_suggestions_are_read() {
+  read -r -p "Press Enter to restart. "
+}
+
 # The first desktop bringup ends in a reboot so you land at the login ->
 # Hyprland. The pgrep guard skips it when configure is re-run from inside a
 # running session to apply changes — that must never reboot the user out.
 if [[ "$MODE" == "desktop" ]] && ! pgrep -x Hyprland >/dev/null 2>&1; then
+  show_what_installers_suggested && wait_until_the_suggestions_are_read
+  rm -f "$SUGGESTIONS_FOR_THE_END"
   sudo reboot
 fi
+
+show_what_installers_suggested || true
+rm -f "$SUGGESTIONS_FOR_THE_END"

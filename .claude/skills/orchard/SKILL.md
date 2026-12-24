@@ -91,6 +91,12 @@ creating the folder; removing one is deleting it. A feature folder holds:
   it from its own location, so a standalone
   `./configuration/desktop/<feature>/install.sh` run just works. Users run install scripts
   themselves (they contain `sudo`); Claude never runs `sudo`.
+- Something optional the person may want to set afterwards (a private
+  file naming their main machine, say) is never printed mid-run, where
+  nobody reads it: `bash "$TOOLS/suggest-at-the-end.sh" "<one line
+  addressed to them>"`, guarded so it stops once they have set it.
+  `configure` shows every suggestion together after the last installer;
+  `update-orchard` does not repeat them.
 - No comments explaining *what* — names do that. Comments carry *why*:
   the constraint, the upstream bug, the "this looks wrong, here's why it
   isn't."

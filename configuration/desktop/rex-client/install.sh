@@ -163,3 +163,11 @@ preferences_are_saved || save_the_preferences
 bash "$TOOLS/link.sh" "$HERE/bin" "$HOME/.local/bin"
 bash "$TOOLS/link.sh" "$HERE/launcher" "$HOME/.config/launcher"
 bash "$TOOLS/link.sh" "$HERE/zsh" "$HOME/.config/zsh/zshrc.d/desktop"
+
+# Super+Enter opens Rex on this machine's own server until another
+# machine is named (see bin/open-rex). An empty file says this machine
+# is the one, which is also what stops the suggestion.
+MAIN_MACHINE_RECORD="$HOME/.config/orchard-private/main-rex-machine"
+
+[ -e "$MAIN_MACHINE_RECORD" ] || bash "$TOOLS/suggest-at-the-end.sh" \
+  "Choose where Super+Enter opens Rex: write the name of the machine you work on (framework, say) to $MAIN_MACHINE_RECORD, or leave that file empty to keep opening it on this machine."

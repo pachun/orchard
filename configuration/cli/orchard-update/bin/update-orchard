@@ -112,8 +112,11 @@ forget_what_installers_were_waiting_for() {
   : > "$WAITING_ON_YOU_RECORD"
 }
 
+# What an installer suggests (tools/suggest-at-the-end.sh) is for someone
+# setting a machine up, so an update does not repeat it.
 install_feature() {
   WHAT_THIS_INSTALLER_IS_WAITING_FOR="$WAITING_ON_YOU_RECORD" \
+  SUGGESTIONS_FOR_THE_END=/dev/null \
     bash "$ORCHARD/$1/install.sh"
 }
 
