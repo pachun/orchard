@@ -11,9 +11,11 @@
 # browsing is always instant. The real sshfs mount only fires when you
 # actually enter ~/icloud, and:
 #   - Mac up   → mounts in ~1s, shows files.
-#   - Mac down → the mount attempt fails fast (ConnectTimeout/mount-timeout)
-#                and returns an error for that folder only; nothing else
-#                is affected.
+#   - Mac down → the first touch gives up after two seconds and every
+#                later one at once, so a file browser with a pin inside
+#                ~/icloud still opens right away. The folder comes back by
+#                itself once the Mac answers
+#                (configuration/desktop/icloud/mount-helper).
 #   - idle 60s → auto-unmounts, so a mount left over from a Mac that went
 #                away clears itself. No manual umount/mount, ever.
 #
@@ -45,12 +47,6 @@ KEY="$HOME/.ssh/id_ed25519"
 # portable to a differently-named Mac or user.
 read -rp "Mac tailnet hostname [$MAC_HOST]: " ans || true; MAC_HOST="${ans:-$MAC_HOST}"
 read -rp "Mac username [$MAC_USER]: " ans || true; MAC_USER="${ans:-$MAC_USER}"
-
-# The mount needs sshfs (which brings fusermount3); configure installs it,
-# but install it here too so this connection stands on its own.
-if ! command -v sshfs >/dev/null 2>&1; then
-    sudo pacman -S --needed --noconfirm sshfs
-fi
 
 # 1. Key + host trust.
 if [ ! -f "$KEY" ]; then
@@ -105,7 +101,7 @@ opts="noauto,x-systemd.automount,x-systemd.idle-timeout=60,x-systemd.mount-timeo
 opts="$opts,_netdev,ConnectTimeout=10,ServerAliveInterval=15,ServerAliveCountMax=3"
 opts="$opts,IdentityFile=$KEY,UserKnownHostsFile=$HOME/.ssh/known_hosts,StrictHostKeyChecking=accept-new"
 opts="$opts,uid=$(id -u),gid=$(id -g),allow_other,default_permissions"
-fstab_line="${MAC_USER}@${MAC_HOST}:${remote_path_escaped} ${MOUNT_POINT} fuse.sshfs ${opts} 0 0"
+fstab_line="${MAC_USER}@${MAC_HOST}:${remote_path_escaped} ${MOUNT_POINT} fuse.sshfs-when-reachable ${opts} 0 0"
 
 if ! grep -qE "[[:space:]]${MOUNT_POINT}[[:space:]]+fuse\.sshfs" /etc/fstab; then
     {
@@ -113,6 +109,12 @@ if ! grep -qE "[[:space:]]${MOUNT_POINT}[[:space:]]+fuse\.sshfs" /etc/fstab; the
         echo "$fstab_line"
     } | sudo tee -a /etc/fstab >/dev/null
 fi
+
+# The mount needs sshfs (which brings fusermount3) and the helper that
+# mounts with it, and the entry above needs its start limit lifted;
+# configure does all that, but do it here too so this connection stands on
+# its own.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../configuration/desktop/icloud/install.sh"
 
 sudo systemctl daemon-reload
 automount_unit="$(systemd-escape -p --suffix=automount "$MOUNT_POINT")"

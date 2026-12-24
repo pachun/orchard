@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# sshfs for an fstab automount, giving up at once while the far machine
+# isn't answering. systemd tries the mount again on every touch of the
+# folder, and a file browser with a pin inside it touches it several times
+# on its main thread while opening: with plain sshfs each touch waits out
+# ssh's connection timeout and the window freezes for all of them. Here
+# only the first touch waits, briefly. After that the folder is simply
+# missing, and a check in the background brings it back once the machine
+# answers.
+#
+# mount runs this for an fstab entry of type fuse.sshfs-when-reachable, as
+# `mount.fuse.sshfs-when-reachable <user@host:path> <folder> -o <options>`.
+set -euo pipefail
+
+ssh_port=22
+seconds_to_wait_for_an_answer=2
+seconds_between_background_checks=10
+hosts_not_answering="${XDG_RUNTIME_DIR:-/run}/sshfs-when-reachable"
+
+host_of() {
+  local user_and_host="${1%%:*}"
+  echo "${user_and_host##*@}"
+}
+
+answers() {
+  timeout "$seconds_to_wait_for_an_answer" \
+    bash -c 'exec 3<>"/dev/tcp/$0/$1"' "$1" "$ssh_port" 2>/dev/null
+}
+
+seconds_since_last_check() {
+  echo $(( $(date +%s) - $(stat -c %Y "$hosts_not_answering/$1") ))
+}
+
+remember_no_answer() {
+  mkdir -p "$hosts_not_answering"
+  touch "$hosts_not_answering/$1"
+}
+
+# systemd kills whatever a failed mount leaves running, so the check runs
+# as a unit of its own.
+check_again_in_the_background() {
+  local manager=()
+  [ "$EUID" -eq 0 ] || manager=(--user)
+  remember_no_answer "$1"
+  systemd-run "${manager[@]}" --quiet --collect --no-block \
+    "$(realpath "$0")" --forget-no-answer-once-answering "$1"
+}
+
+if [ "${1:-}" = --forget-no-answer-once-answering ]; then
+  host="$2"
+  if answers "$host"; then rm -f "$hosts_not_answering/$host"; fi
+  exit 0
+fi
+
+host="$(host_of "$1")"
+
+if [ -e "$hosts_not_answering/$host" ]; then
+  if [ "$(seconds_since_last_check "$host")" -ge "$seconds_between_background_checks" ]; then
+    check_again_in_the_background "$host"
+  fi
+  echo "$host is not answering" >&2
+  exit 1
+fi
+
+if ! answers "$host"; then
+  remember_no_answer "$host"
+  echo "$host is not answering" >&2
+  exit 1
+fi
+
+exec sshfs "$@"
