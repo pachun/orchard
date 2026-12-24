@@ -12,7 +12,9 @@ tailnet_name_of_rex_server_on() {
 rex() {
   local server_name
   if [ $# -eq 1 ] && server_name=$(tailnet_name_of_rex_server_on "$1") && [ -n "$server_name" ]; then
-    rex-rune --endpoint "https://$server_name" >/dev/null 2>&1 &!
+    PATH="$HOME/.local/share/rex-client/link-opener:$PATH" \
+      REX_LINKS_COME_FROM="https://$server_name" \
+      rex-rune --endpoint "https://$server_name" >/dev/null 2>&1 &!
   else
     command rex "$@"
   fi

@@ -161,6 +161,7 @@ save_the_preferences() {
 preferences_are_saved || save_the_preferences
 
 bash "$TOOLS/link.sh" "$HERE/bin" "$HOME/.local/bin"
+bash "$TOOLS/link.sh" "$HERE/link-opener" "$HOME/.local/share/rex-client/link-opener"
 bash "$TOOLS/link.sh" "$HERE/launcher" "$HOME/.config/launcher"
 bash "$TOOLS/link.sh" "$HERE/zsh" "$HOME/.config/zsh/zshrc.d/desktop"
 

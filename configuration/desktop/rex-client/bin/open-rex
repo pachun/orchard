@@ -76,4 +76,10 @@ if has_no_sessions "$server"; then
     rex -S "$server" new >/dev/null
 fi
 
-exec rex-rune --endpoint "$server"
+# Rex Rune opens links with whichever xdg-open it finds first; ours
+# forwards the port of a localhost link from the machine the sessions
+# are on (see link-opener/xdg-open).
+link_opener="$HOME/.local/share/rex-client/link-opener"
+
+exec env PATH="$link_opener:$PATH" REX_LINKS_COME_FROM="$server" \
+    rex-rune --endpoint "$server"

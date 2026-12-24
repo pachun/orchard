@@ -1,0 +1,43 @@
+#!/bin/sh
+# Rex Rune opens a clicked link by running xdg-open, and never forwards a
+# port, so a link to localhost printed by a program on another machine
+# opens against this one, where nothing is listening. This stands in for
+# xdg-open for Rex Rune alone (open-rex puts it first on its PATH): such a
+# link is opened through a Rex port forward to the machine the sessions
+# are on, on the same port, so the address in the browser is the one that
+# was printed. Every other link goes to the real xdg-open untouched.
+#
+# A port something on this machine already listens on is opened as it is:
+# either the link came from a session here, or its forward is still up
+# from an earlier click.
+set -eu
+
+real_opener=/usr/bin/xdg-open
+link="${1:-}"
+server_the_sessions_are_on="${REX_LINKS_COME_FROM:-}"
+
+port_of_a_link_to_localhost() {
+    printf '%s\n' "$1" \
+        | sed -nE 's#^https?://(localhost|127\.0\.0\.1|\[::1\]):([0-9]+)([/?\#].*)?$#\2#p'
+}
+
+sessions_are_on_another_machine() {
+    case "$server_the_sessions_are_on" in
+        https://*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+something_here_listens_on() {
+    ss -ltnH "sport = :$1" 2>/dev/null | grep -q .
+}
+
+port=$(port_of_a_link_to_localhost "$link")
+
+if [ -n "$port" ] && sessions_are_on_another_machine && ! something_here_listens_on "$port"; then
+    setsid rex -S "$server_the_sessions_are_on" forward open --port "$port" "$link" \
+        >/dev/null 2>&1 &
+    exit 0
+fi
+
+exec "$real_opener" "$@"
