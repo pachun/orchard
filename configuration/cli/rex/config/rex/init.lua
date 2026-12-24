@@ -60,11 +60,19 @@ rex.action({
 })
 
 -- Neovim has splits of its own and moves between them with the same
--- keys, so while it is in front the key is its to handle.
-local function neovimIsInFront(ctx)
+-- keys, and gitspine moves through its staged and unstaged files with
+-- them, so while either is in front the key is its to handle.
+local programsThatUseTheseKeys = { "^n?vim$", "^n?vimdiff$", "^gitspine$" }
+
+local function aProgramThatUsesTheseKeysIsInFront(ctx)
   local processes = rex.block.call(terminal, "process", { block_id = ctx.block_id })
   local inFront = processes and processes.foreground and processes.foreground.name or ""
-  return inFront:match("^n?vim$") ~= nil or inFront:match("^n?vimdiff$") ~= nil
+  for _, name in ipairs(programsThatUseTheseKeys) do
+    if inFront:match(name) then
+      return true
+    end
+  end
+  return false
 end
 
 local keyThatMoves = { left = "ctrl+h", down = "ctrl+j", up = "ctrl+k", right = "ctrl+l" }
@@ -74,7 +82,7 @@ rex.action({
   title = "Move to the Pane in a Direction",
   args = { direction = "string" },
   run = function(ctx, args)
-    if neovimIsInFront(ctx) then
+    if aProgramThatUsesTheseKeysIsInFront(ctx) then
       rex.block.call(terminal, "input", {
         block_id = ctx.block_id,
         parts = { { key = keyThatMoves[args.direction] } },
