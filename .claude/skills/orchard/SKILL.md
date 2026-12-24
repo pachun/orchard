@@ -68,6 +68,15 @@ creating the folder; removing one is deleting it. A feature folder holds:
 - Dependencies between features: call the other feature's installer
   explicitly — `bash "$HERE/../themes/install.sh"` — rather than relying
   on alphabetical order. Installers are idempotent, so this is cheap.
+- A feature is self-contained: deleting its folder must leave nothing of
+  it behind in the repo. Never add a helper to `tools/` (or anywhere
+  outside the folder) for something a feature needs. When two features
+  need the same steps, each carries its own copy on purpose.
+- What a machine runs is the same on every machine: never gate a
+  feature, or part of one, on which machine it is (no "Framework only"
+  server, no per-machine prompt for a role). The only divergence is the
+  hardware one below. A per-machine name comes from the machine itself
+  (systemd's `%l`, the hostname).
 - Hardware divergence: `source "$TOOLS/machine.sh"` and branch on
   `is_apple_silicon`, `is_dell`, `is_framework`, or `is_amd_cpu` — pick
   the axis the hardware actually varies on (the camera relay is Dell-only,
