@@ -1,0 +1,79 @@
+#!/bin/sh
+# Opens Rex Rune where the work is: on the machine named in
+# ~/.config/orchard-private/main-rex-machine when its Rex server answers,
+# and on this machine's own server when it does not, or when no machine
+# is named. A server with no sessions is given one first, so the window
+# opens on a terminal and never on Rex Rune's empty screen.
+#
+# The name is kept outside the repository because which machine someone
+# works on is theirs to say, not Orchard's: a machine without the file
+# simply opens its own server.
+set -eu
+
+main_machine_record="$HOME/.config/orchard-private/main-rex-machine"
+longest_wait_for_the_main_machine=3s
+
+tailnet_name_of_rex_server_on() {
+    tailscale status --json 2>/dev/null \
+        | jq -r --arg node "$1-rex" \
+            'first(.Peer[] | select(.HostName == $node) | .DNSName | rtrimstr(".")) // empty'
+}
+
+answers() {
+    rex -S "$1" --timeout "$longest_wait_for_the_main_machine" ls >/dev/null 2>&1
+}
+
+server_on_the_main_machine() {
+    [ -s "$main_machine_record" ] || return 1
+    server_name=$(tailnet_name_of_rex_server_on "$(cat "$main_machine_record")")
+    [ -n "$server_name" ] || return 1
+    answers "https://$server_name" || return 1
+    echo "https://$server_name"
+}
+
+server_on_this_machine() {
+    rex server status --json | jq -r '.endpoint'
+}
+
+has_no_sessions() {
+    [ "$(rex -S "$1" ls --json | jq '.sessions | length')" -eq 0 ]
+}
+
+# Rex Rune lists a server it is given under its whole tailnet address.
+# Each one still carrying that address is renamed to the machine it is
+# on (framework-rex.<tailnet> becomes framework); a name someone typed
+# is left alone. Rex Rune saves this file itself while it runs, so it is
+# only edited here, before the window opens.
+settings="$HOME/.config/rex-rune/workspace.json"
+
+rex_servers_on_the_tailnet() {
+    tailscale status --json 2>/dev/null | jq -c '[
+        .Peer[]
+        | select(.HostName | endswith("-rex"))
+        | { address: (.DNSName | rtrimstr(".")), machine: (.HostName | rtrimstr("-rex")) }
+    ]'
+}
+
+name_each_server_after_its_machine() {
+    [ -f "$settings" ] || return 0
+    servers=$(rex_servers_on_the_tailnet) || return 0
+    renamed=$(mktemp "$settings.XXXXXX")
+    jq --argjson servers "$servers" '
+        .hosts |= map(
+            . as $host
+            | (first($servers[] | select("https://" + .address == $host.endpoint and .address == $host.label)) // null) as $server
+            | if $server then .label = $server.machine else . end
+        )' "$settings" > "$renamed" 2>/dev/null \
+        && mv "$renamed" "$settings" \
+        || rm -f "$renamed"
+}
+
+name_each_server_after_its_machine
+
+server=$(server_on_the_main_machine || server_on_this_machine)
+
+if has_no_sessions "$server"; then
+    rex -S "$server" new >/dev/null
+fi
+
+exec rex-rune --endpoint "$server"

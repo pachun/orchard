@@ -1,6 +1,6 @@
 {
   "icon": "",
-  "command": "focus-or-launch dev.shuv.rex-rune rex-rune",
+  "command": "focus-or-launch dev.shuv.rex-rune open-rex",
   "aliases": [
     "rex",
     "remote sessions",

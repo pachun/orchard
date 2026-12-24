@@ -5,6 +5,11 @@
 local home = os.getenv("HOME")
 local function localBin(command) return home .. "/.local/bin/" .. command end
 local function runScript(command) return hl.dsp.exec_cmd(localBin(command)) end
+local function isInstalled(program)
+    local file = io.open(program, "r")
+    if file then file:close() end
+    return file ~= nil
+end
 
 -- The key the user calls Cmd (the XPS keycap says Alt).
 local modifier = "SUPER"
@@ -163,7 +168,13 @@ if externalSpacesArePinned() then
 end
 
 -- ── Apps ────────────────────────────────────────────────────────────────────
-hl.bind(modifier .. " + Return", focusOrLaunch("com.mitchellh.ghostty", terminalApplication))
+-- Rex Rune is the terminal where the rex-client feature is installed:
+-- its sessions outlive the window and can be on another machine.
+if isInstalled(localBin("open-rex")) then
+    hl.bind(modifier .. " + Return", focusOrLaunch("dev.shuv.rex-rune", localBin("open-rex")))
+else
+    hl.bind(modifier .. " + Return", focusOrLaunch("com.mitchellh.ghostty", terminalApplication))
+end
 hl.bind(modifier .. " + N", focusOrLaunch("chromium", browserApplication))
 -- Incognito chromium normally inherits the same WM_CLASS as a regular chromium
 -- window, so focus-or-launch couldn't tell them apart. Override WM_CLASS via
@@ -399,11 +410,6 @@ hl.bind(modifier .. " + CTRL + space", runScript("emoji-picker"))
 -- halves of the hold match the key whatever is held with it. The release
 -- half lets the key through: an application still has to see Right Alt
 -- come back up.
-local function isInstalled(program)
-    local file = io.open(program, "r")
-    if file then file:close() end
-    return file ~= nil
-end
 if isInstalled("/usr/bin/superwhisper") then
     local rightAlt = "ALT + Alt_R"
     hl.bind("ALT + space", hl.dsp.exec_cmd("superwhisper record"))
