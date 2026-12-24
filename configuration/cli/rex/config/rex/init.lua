@@ -1,0 +1,171 @@
+-- The keys tmux answers to here (cli/tmux/config/tmux.conf), doing the
+-- same things in Rex: Ctrl+A, then a key. Everything custom is an action
+-- rather than a function bound to a key, because Rex Rune only carries
+-- this machine's actions, not its functions, into sessions on another
+-- machine.
+
+local terminal = "com.superlogical.terminal"
+local shell = terminal .. ".shell"
+local prefix = "ctrl+a>"
+
+local function shellIn(directory)
+  return rex.layout.block({ flavor = shell, options = { cwd = directory } })
+end
+
+-- A shell only reports its directory to the terminal when it is set up
+-- to; the directory of the program in front is known either way.
+local function directoryOfThePaneYouAreIn(ctx)
+  local reported = rex.block.call(terminal, "pwd", { block_id = ctx.block_id })
+  if reported and reported.pwd then
+    return reported.pwd
+  end
+  local processes = rex.block.call(terminal, "process", { block_id = ctx.block_id })
+  local inFront = processes and (processes.foreground or processes.child)
+  return inFront and inFront.cwd
+end
+
+local function failIfRefused(result, refusal)
+  if result == nil then
+    error(refusal, 0)
+  end
+  return result
+end
+
+rex.action({
+  name = "new_tab_here",
+  title = "New Tab in This Directory",
+  run = function(ctx)
+    failIfRefused(rex.session.new_window({
+      layout = shellIn(directoryOfThePaneYouAreIn(ctx)),
+    }))
+  end,
+})
+
+local shareLeftToThePaneAboveASmallSplit = 0.8
+
+rex.action({
+  name = "split_here",
+  title = "Split in This Directory",
+  args = { direction = "string", share_kept = "number?" },
+  run = function(ctx, args)
+    failIfRefused(rex.session.new_split({
+      anchor_id = ctx.block_id,
+      direction = args.direction,
+      side = "after",
+      ratio = args.share_kept,
+      focus = true,
+      layout = shellIn(directoryOfThePaneYouAreIn(ctx)),
+    }))
+  end,
+})
+
+-- Neovim has splits of its own and moves between them with the same
+-- keys, so while it is in front the key is its to handle.
+local function neovimIsInFront(ctx)
+  local processes = rex.block.call(terminal, "process", { block_id = ctx.block_id })
+  local inFront = processes and processes.foreground and processes.foreground.name or ""
+  return inFront:match("^n?vim$") ~= nil or inFront:match("^n?vimdiff$") ~= nil
+end
+
+local keyThatMoves = { left = "ctrl+h", down = "ctrl+j", up = "ctrl+k", right = "ctrl+l" }
+
+rex.action({
+  name = "move_between_panes",
+  title = "Move to the Pane in a Direction",
+  args = { direction = "string" },
+  run = function(ctx, args)
+    if neovimIsInFront(ctx) then
+      rex.block.call(terminal, "input", {
+        block_id = ctx.block_id,
+        parts = { { key = keyThatMoves[args.direction] } },
+      })
+    else
+      rex.session.focus_direction({ direction = args.direction })
+    end
+  end,
+})
+
+-- Every session is listed and narrowed as you type, so the first letters
+-- of one and Enter go to it. A name that is not in the list makes a new
+-- session, which is how tmux's session prompt worked here.
+local function everySessionAsAChoice(ctx)
+  local listed = rex.call("session.list", {})
+  local choices = {}
+  for _, session in ipairs(listed and listed.sessions or {}) do
+    choices[#choices + 1] = {
+      id = session.session_id,
+      title = session.label,
+      icon = "terminal",
+      detail = session.session_id == ctx.session_id and "here" or nil,
+    }
+  end
+  return choices
+end
+
+local function typedANameThatIsNotListed(choice)
+  return type(choice) == "table"
+end
+
+rex.action({
+  name = "go_to_session",
+  title = "Go to a Session, or Make One by Typing a New Name",
+  run = function(ctx)
+    local choice = rex.ui.pick({
+      title = "Session",
+      placeholder = "A session, or a name for a new one",
+      items = everySessionAsAChoice(ctx),
+      allow_other = true,
+    })
+    if choice == nil then
+      return
+    end
+    local sessionId = choice
+    if typedANameThatIsNotListed(choice) then
+      if choice.text == "" then
+        return
+      end
+      sessionId = failIfRefused(rex.call("session.create", {
+        label = choice.text,
+        windows = { { layout = shellIn(directoryOfThePaneYouAreIn(ctx)) } },
+      })).session_id
+    end
+    rex.client.queue("session.select", { session_id = sessionId })
+  end,
+})
+
+rex.action({
+  name = "reload_keys",
+  title = "Reload This Configuration",
+  run = function()
+    rex.exec({ "rex", "config", "reload" })
+  end,
+})
+
+rex.bind(prefix .. "c", "new_tab_here")
+rex.bind(prefix .. "ctrl+h", "client.tab.previous")
+rex.bind(prefix .. "ctrl+l", "client.tab.next")
+rex.bind(prefix .. "o", "client.tab.move", { direction = "left" })
+rex.bind(prefix .. "p", "client.tab.move", { direction = "right" })
+
+-- | and _ on a US layout
+rex.bind(prefix .. "shift+\\", "split_here", { direction = "horizontal" })
+rex.bind(prefix .. "shift+-", "split_here", { direction = "vertical" })
+rex.bind(prefix .. "ctrl+t", "split_here", {
+  direction = "vertical",
+  share_kept = shareLeftToThePaneAboveASmallSplit,
+})
+
+-- + on a US layout
+rex.bind(prefix .. "shift+=", "pane.zoom")
+
+rex.bind("ctrl+h", "move_between_panes", { direction = "left" })
+rex.bind("ctrl+j", "move_between_panes", { direction = "down" })
+rex.bind("ctrl+k", "move_between_panes", { direction = "up" })
+rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
+
+rex.bind(prefix .. "t", "go_to_session")
+rex.bind(prefix .. "r", "reload_keys")
+
+-- Ctrl+A now starts every sequence above and no longer reaches the
+-- terminal by itself; twice sends one, for the start of a shell line.
+rex.bind(prefix .. "ctrl+a", "pane.send_key", { key = "ctrl+a" })
