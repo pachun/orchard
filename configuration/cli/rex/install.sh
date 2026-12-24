@@ -81,6 +81,7 @@ package_list_is_downloaded || download_only_this_package_list
 bash "$TOOLS/install-packages.sh" rex jq
 
 bash "$TOOLS/link.sh" "$HERE/config" "$HOME/.config"
+bash "$TOOLS/link.sh" "$HERE/zsh" "$HOME/.config/zsh/zshrc.d/cli"
 systemctl --user daemon-reload
 
 server_starts_at_boot() {

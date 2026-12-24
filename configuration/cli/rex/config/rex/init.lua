@@ -193,6 +193,12 @@ rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
 rex.bind(prefix .. "t", "session.switch")
 rex.bind(prefix .. "s", "go_to_session")
 
+-- tmux's own keys for these: $ names the session, and ( and ) step to
+-- the session before and after.
+rex.bind(prefix .. "shift+4", "session.rename")
+rex.bind(prefix .. "shift+9", "session.previous")
+rex.bind(prefix .. "shift+0", "session.next")
+
 -- Copy and paste on the key beside the space bar, as in Ghostty, which
 -- leaves Ctrl+C to interrupt and Ctrl+V to the program in the pane.
 rex.bind("super+c", "pane.copy")
