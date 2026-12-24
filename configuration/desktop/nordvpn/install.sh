@@ -60,6 +60,24 @@ if ! out=$(set_tailnet_allowlist) && ! printf '%s' "$out" | grep -qi 'already'; 
     echo "    nordvpn allowlist add subnet 100.64.0.0/10" >&2
 fi
 
+# Nord's firewall drops whatever leaves the machine outside its tunnel.
+# From nordvpn-bin 6.2.1 that includes tailscaled's own connections to its
+# coordination and relay servers, which Tailscale marks to go around other
+# VPNs: the tailnet went offline within minutes of connecting NordVPN.
+# Nord's allowlist takes subnets and ports, and those servers are neither a
+# fixed range nor a fixed port (allowlisting UDP 41641 was tried and wasn't
+# enough). With the firewall off, everything else still routes through the
+# tunnel; only software that deliberately goes around it gets out.
+turn_firewall_off() {
+    nordvpn set firewall off 2>&1
+}
+
+if ! out=$(turn_firewall_off) && ! printf '%s' "$out" | grep -qi 'already'; then
+    echo "Could not turn NordVPN's firewall off — likely the nordvpn group" >&2
+    echo "isn't active in this shell yet. After a fresh login run:" >&2
+    echo "    nordvpn set firewall off" >&2
+fi
+
 if ! out=$(set_dns); then
     if printf '%s' "$out" | grep -qi 'already'; then
         :  # already configured, nothing to do
