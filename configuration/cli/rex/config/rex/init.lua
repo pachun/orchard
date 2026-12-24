@@ -198,8 +198,10 @@ rex.bind(prefix .. "s", "go_to_session")
 rex.bind("super+c", "pane.copy")
 rex.bind("super+v", "pane.paste")
 
--- The sidebar maps every machine, its sessions and their tabs.
-rex.bind(prefix .. "b", "client.sidebar.toggle")
+-- The sidebar maps every machine, its sessions and their tabs. It slides
+-- out from the left as Neovim's file browser does on Space e f, so it
+-- has that key's letters.
+rex.bind(prefix .. "e>f", "client.sidebar.toggle")
 rex.bind(prefix .. "r", "reload_keys")
 
 -- Ctrl+A now starts every sequence above and no longer reaches the
