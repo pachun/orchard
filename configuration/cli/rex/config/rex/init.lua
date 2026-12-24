@@ -200,9 +200,13 @@ rex.bind(prefix .. "shift+9", "session.previous")
 rex.bind(prefix .. "shift+0", "session.next")
 
 -- Copy and paste on the key beside the space bar, as in Ghostty, which
--- leaves Ctrl+C to interrupt and Ctrl+V to the program in the pane.
+-- leaves Ctrl+C to interrupt. Orchard's desktop sends Super+V as Ctrl+V,
+-- because that is the only paste Rex Rune's own text fields know, and
+-- sends a Ctrl+V that was really typed as the chord below, so a program
+-- in the pane still gets it (see the xremap feature).
 rex.bind("super+c", "pane.copy")
-rex.bind("super+v", "pane.paste")
+rex.bind("ctrl+v", "pane.paste")
+rex.bind("ctrl+alt+shift+v", "pane.send_key", { key = "ctrl+v" })
 
 -- The sidebar maps every machine, its sessions and their tabs. It slides
 -- out from the left as Neovim's file browser does on Space e f, so it

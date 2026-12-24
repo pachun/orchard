@@ -45,6 +45,23 @@ keymap:
     remap:
       Super-w: q
 
+  - name: Select all and paste in Rex Rune
+    # Rex Rune is a terminal with text fields of its own (renaming, the
+    # session switcher), and the fields only know Ctrl-a and Ctrl-v. So
+    # Super-a and Super-v arrive as those. In a pane, Rex's keys turn
+    # Ctrl-v into paste, which leaves the Ctrl-v actually typed (Neovim's
+    # block selection) needing another way in: it is sent as a chord
+    # nothing else uses, and Rex's keys hand the program a Ctrl-v for it.
+    # Copy stays out of this, since Ctrl-c is the interrupt.
+    exact_match: true
+    application:
+      only:
+        - dev.shuv.rex-rune
+    remap:
+      Super-a: C-a
+      Super-v: C-v
+      C-v: C-M-Shift-v
+
   - name: macOS-style shortcuts (skipped in the terminals)
     # exact_match=true keeps these rules from swallowing Shift-modified
     # variants. Without it, xremap's default loose-match treats Super-3
