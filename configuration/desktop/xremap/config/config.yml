@@ -45,7 +45,7 @@ keymap:
     remap:
       Super-w: q
 
-  - name: macOS-style shortcuts (skipped in ghostty)
+  - name: macOS-style shortcuts (skipped in the terminals)
     # exact_match=true keeps these rules from swallowing Shift-modified
     # variants. Without it, xremap's default loose-match treats Super-3
     # as matching Super+Shift+3, which would steal the screenshot bind
@@ -55,6 +55,7 @@ keymap:
     application:
       not:
         - com.mitchellh.ghostty
+        - dev.shuv.rex-rune
     remap:
       Super-c: C-c   # copy
       Super-v: C-v   # paste

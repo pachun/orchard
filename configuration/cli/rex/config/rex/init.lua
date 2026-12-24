@@ -193,6 +193,11 @@ rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
 rex.bind(prefix .. "t", "session.switch")
 rex.bind(prefix .. "s", "go_to_session")
 
+-- Copy and paste on the key beside the space bar, as in Ghostty, which
+-- leaves Ctrl+C to interrupt and Ctrl+V to the program in the pane.
+rex.bind("super+c", "pane.copy")
+rex.bind("super+v", "pane.paste")
+
 -- The sidebar maps every machine, its sessions and their tabs.
 rex.bind(prefix .. "b", "client.sidebar.toggle")
 rex.bind(prefix .. "r", "reload_keys")
