@@ -73,6 +73,7 @@ pacman_trusts_the_signing_key || trust_the_signing_key
 pacman_knows_the_repository || add_the_repository
 package_list_is_downloaded || download_only_this_package_list
 
-bash "$TOOLS/install-packages.sh" rex-rune-bin
+bash "$TOOLS/install-packages.sh" rex-rune-bin jq
 
 bash "$TOOLS/link.sh" "$HERE/launcher" "$HOME/.config/launcher"
+bash "$TOOLS/link.sh" "$HERE/zsh" "$HOME/.config/zsh/zshrc.d/desktop"
