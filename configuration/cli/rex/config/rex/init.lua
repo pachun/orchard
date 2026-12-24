@@ -85,9 +85,9 @@ rex.action({
   end,
 })
 
--- Every session is listed and narrowed as you type, so the first letters
--- of one and Enter go to it. A name that is not in the list makes a new
--- session, which is how tmux's session prompt worked here.
+-- Every session is listed and narrowed as you type; Down and Enter go to
+-- one. A typed name goes to the session of that name, or makes it when
+-- there is none, which is how tmux's session prompt worked here.
 local function everySessionAsAChoice(ctx)
   local listed = rex.call("session.list", {})
   local choices = {}
@@ -102,8 +102,21 @@ local function everySessionAsAChoice(ctx)
   return choices
 end
 
-local function typedANameThatIsNotListed(choice)
+local function typedAName(choice)
   return type(choice) == "table"
+end
+
+-- Enter sends what was typed rather than the row it narrowed the list
+-- to, so a session's whole name, typed in any case, has to be matched
+-- here or it would make a second session of the same name.
+local function sessionNamed(name)
+  local listed = rex.call("session.list", {})
+  for _, session in ipairs(listed and listed.sessions or {}) do
+    if session.label:lower() == name:lower() then
+      return session.session_id
+    end
+  end
+  return nil
 end
 
 rex.action({
@@ -120,14 +133,15 @@ rex.action({
       return
     end
     local sessionId = choice
-    if typedANameThatIsNotListed(choice) then
+    if typedAName(choice) then
       if choice.text == "" then
         return
       end
-      sessionId = failIfRefused(rex.call("session.create", {
-        label = choice.text,
-        windows = { { layout = shellIn(directoryOfThePaneYouAreIn(ctx)) } },
-      })).session_id
+      sessionId = sessionNamed(choice.text)
+        or failIfRefused(rex.call("session.create", {
+          label = choice.text,
+          windows = { { layout = shellIn(directoryOfThePaneYouAreIn(ctx)) } },
+        })).session_id
     end
     rex.client.queue("session.select", { session_id = sessionId })
   end,
