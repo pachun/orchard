@@ -132,7 +132,19 @@ else
   FONT_PREFERENCES='{}'
 fi
 
-PREFERENCES="($THEME_PREFERENCES * $KEY_PREFERENCES * $FONT_PREFERENCES)"
+# Pared down to what tmux showed: the terminals and one strip of the
+# session's tabs. The toolbar's buttons and each pane's header row are
+# hidden; everything they did has a key or is in Commands (Ctrl+Shift+P).
+# So is the chip that fades in beside the tabs while Ctrl+A waits for
+# its next key.
+BARE_WINDOW_PREFERENCES='{
+  interface: { hide_toolbar_buttons: true },
+  pane_header: "hidden",
+  sidebar_open: false,
+  terminal: { key_sequence_hints: false }
+}'
+
+PREFERENCES="($THEME_PREFERENCES * $KEY_PREFERENCES * $BARE_WINDOW_PREFERENCES * $FONT_PREFERENCES)"
 
 preferences_are_saved() {
   jq -e ". * $PREFERENCES == ." "$SETTINGS" >/dev/null 2>&1
