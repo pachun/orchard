@@ -121,7 +121,7 @@ end
 
 rex.action({
   name = "go_to_session",
-  title = "Go to a Session, or Make One by Typing a New Name",
+  title = "Go to a Session, Shown to Everyone Attached",
   run = function(ctx)
     local choice = rex.ui.pick({
       title = "Session",
@@ -177,7 +177,13 @@ rex.bind("ctrl+j", "move_between_panes", { direction = "down" })
 rex.bind("ctrl+k", "move_between_panes", { direction = "up" })
 rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
 
-rex.bind(prefix .. "t", "go_to_session")
+-- Two ways to change session. The first is the app's own switcher: it
+-- narrows as you type, goes to the nearest match on Enter and offers to
+-- make a session of a new name, but only the app that asked sees it.
+-- The second is asked by the server, so everyone attached sees it too,
+-- which is the one to use when working alongside someone.
+rex.bind(prefix .. "t", "session.switch")
+rex.bind(prefix .. "s", "go_to_session")
 rex.bind(prefix .. "r", "reload_keys")
 
 -- Ctrl+A now starts every sequence above and no longer reaches the
