@@ -1,4 +1,4 @@
--- Parse the active orchard-theme's ghostty.conf for its
+-- Parse the ghostty.conf of the theme Neovim is wearing for its
 -- background-opacity. nvim's colorscheme plugins use this to mirror
 -- ghostty's transparency, keeping a single source of truth (the
 -- ghostty config file) for "how transparent is this theme."
@@ -9,7 +9,7 @@
 local M = {}
 
 function M.transparent()
-  local path = vim.fn.expand("~/.config/orchard-themes/active/ghostty.conf")
+  local path = require("theme_of_the_screen").folder .. "/ghostty.conf"
   local f = io.open(path, "r")
   if not f then
     return false

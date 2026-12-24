@@ -140,6 +140,9 @@ if vim.fn.filereadable(active_theme) == 1 then
   dofile(active_theme)
 end
 
+-- That is this machine's theme; the screen may be another machine's.
+require("theme_of_the_screen")
+
 -- All keymaps live in lua/keymaps.lua so there's one place to look.
 require("keymaps")
 require("autocmds")

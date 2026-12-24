@@ -84,7 +84,7 @@ runtime_dir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 for sock in "$runtime_dir"/nvim.*.0; do
     [ -S "$sock" ] || continue
     nvim --server "$sock" --remote-expr \
-        "execute('luafile ~/.config/orchard-themes/active/nvim.lua')" \
+        "execute('lua require(\"theme_of_the_screen\").follow_this_machine()')" \
         </dev/null >/dev/null 2>&1 &
 done
 
