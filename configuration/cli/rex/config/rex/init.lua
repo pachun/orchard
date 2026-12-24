@@ -192,6 +192,9 @@ rex.bind("ctrl+l", "move_between_panes", { direction = "right" })
 -- which is the one to use when working alongside someone.
 rex.bind(prefix .. "t", "session.switch")
 rex.bind(prefix .. "s", "go_to_session")
+
+-- The sidebar maps every machine, its sessions and their tabs.
+rex.bind(prefix .. "b", "client.sidebar.toggle")
 rex.bind(prefix .. "r", "reload_keys")
 
 -- Ctrl+A now starts every sequence above and no longer reaches the
