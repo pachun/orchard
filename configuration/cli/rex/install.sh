@@ -89,6 +89,18 @@ server_starts_at_boot() {
 
 server_starts_at_boot || rex server install
 
+# A change to the keys arrives as a new init.lua, which a running server
+# does not read again until told to. Reloading leaves its sessions as
+# they are; the server is never restarted here, since that would end
+# every program running in them.
+server_is_running() {
+  systemctl --user is-active --quiet rex.service
+}
+
+if server_is_running; then
+  rex config reload >/dev/null
+fi
+
 # Joining the tailnet is the one step that cannot run unattended: a new
 # node is approved by signing in, once per machine. The server takes a
 # few seconds to be handed its sign-in link, so it is waited for.
