@@ -199,14 +199,27 @@ rex.bind(prefix .. "r", "session.rename")
 rex.bind(prefix .. "shift+9", "session.previous")
 rex.bind(prefix .. "shift+0", "session.next")
 
--- Copy and paste on the key beside the space bar, as in Ghostty, which
--- leaves Ctrl+C to interrupt. Orchard's desktop sends Super+V as Ctrl+V,
--- because that is the only paste Rex Rune's own text fields know, and
--- sends a Ctrl+V that was really typed as the chord below, so a program
--- in the pane still gets it (see the xremap feature).
-rex.bind("super+c", "pane.copy")
+-- Copy, paste and undo on the key beside the space bar, as in every
+-- other app. Orchard's desktop sends Super+C, Super+V and Super+Z to
+-- Rex Rune as the Ctrl keys, because those are all its own text fields
+-- know. In a pane those arrive here, where they copy, paste and (having
+-- nothing to undo) do nothing. A Ctrl key that was really typed arrives
+-- as the chord with Alt and Shift, and the program gets the real key:
+-- Ctrl+C still interrupts, Ctrl+V still starts Neovim's block selection,
+-- Ctrl+Z still suspends. See the xremap feature for the other half.
+rex.action({
+  name = "nothing",
+  title = "Do Nothing",
+  run = function() end,
+})
+
+rex.bind("ctrl+c", "pane.copy")
 rex.bind("ctrl+v", "pane.paste")
-rex.bind("ctrl+alt+shift+v", "pane.send_key", { key = "ctrl+v" })
+rex.bind("ctrl+z", "nothing")
+
+for _, letter in ipairs({ "c", "v", "z" }) do
+  rex.bind("ctrl+alt+shift+" .. letter, "pane.send_key", { key = "ctrl+" .. letter })
+end
 
 -- The sidebar maps every machine, its sessions and their tabs. It slides
 -- out from the left as Neovim's file browser does on Space e f, so it
