@@ -1,0 +1,10 @@
+{
+  "icon": "",
+  "command": "focus-or-launch dev.shuv.rex-rune rex-rune",
+  "aliases": [
+    "rex",
+    "remote sessions",
+    "framework",
+    "agents"
+  ]
+}
