@@ -144,7 +144,15 @@ BARE_WINDOW_PREFERENCES='{
   terminal: { key_sequence_hints: false }
 }'
 
-PREFERENCES="($THEME_PREFERENCES * $KEY_PREFERENCES * $BARE_WINDOW_PREFERENCES * $FONT_PREFERENCES)"
+# Coding agents tell Rex when they are working, done or waiting for you.
+# Rex Rune writes that as a word on each tab, each row of the sidebar
+# and each row of the session switcher, but leaves "working" out unless
+# asked.
+AGENT_STATE_PREFERENCES='{
+  notifications: { show_in_tabs: true, show_working_in_tabs: true }
+}'
+
+PREFERENCES="($THEME_PREFERENCES * $KEY_PREFERENCES * $BARE_WINDOW_PREFERENCES * $AGENT_STATE_PREFERENCES * $FONT_PREFERENCES)"
 
 preferences_are_saved() {
   jq -e ". * $PREFERENCES == ." "$SETTINGS" >/dev/null 2>&1

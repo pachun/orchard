@@ -171,6 +171,19 @@ dotfiles automatically — just remember to commit.
   authorizes these task-related clones. Preserve existing checkouts and
   uncommitted work; a clone does not include uncommitted Dell changes.
 
+- **Start long-running servers in their own Rex window.** In a Rex
+  session (`REX_BLOCK` is set), start a dev server, Metro, a local
+  backend, a file watcher, or anything else meant to keep running in a
+  new window of the same session, with `rex run --focus=false`, not as
+  a background task. Give it a `--label` that says what it is, and read
+  its output from that window with `rex capture` when you need it. Reuse
+  a window that is already running the server instead of starting a
+  second one. Rex shows each session as working for as long as one of
+  your background tasks runs, so a server started that way hides whether
+  you are working or waiting for me. Commands that finish by themselves
+  (a build, a test run, a wait) can still run in the background. Outside
+  Rex this doesn't apply. Load the `rex` skill for the commands.
+
 - **Don't try to run `sudo` via Bash — not even with a permission
   request.** This machine blocks sudo entirely; every attempt fails,
   and the permission prompt itself is wasted friction. Hand me the
