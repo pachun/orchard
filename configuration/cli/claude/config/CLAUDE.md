@@ -175,10 +175,13 @@ dotfiles automatically — just remember to commit.
   session (`REX_BLOCK` is set), start a dev server, Metro, a local
   backend, a file watcher, or anything else meant to keep running in a
   new window of the same session, with `rex run --focus=false`, not as
-  a background task. Give it a `--label` that says what it is, and read
-  its output from that window with `rex capture` when you need it. Reuse
-  a window that is already running the server instead of starting a
-  second one. Rex shows each session as working for as long as one of
+  a background task. Then name the window for what runs in it, the way
+  I'd say it ("site server", "Metro", "API server"), with
+  `rex window rename <window_id> "<name>"`; `rex run --json` prints the
+  `window_id`. A window left as "Window 67699693" tells me nothing. Read
+  the server's output from that window with `rex capture` when you need
+  it. Reuse a window that is already running the server instead of
+  starting a second one. Rex shows each session as working for as long as one of
   your background tasks runs, so a server started that way hides whether
   you are working or waiting for me. Commands that finish by themselves
   (a build, a test run, a wait) can still run in the background. Outside
