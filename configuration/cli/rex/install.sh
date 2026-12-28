@@ -89,6 +89,13 @@ server_starts_at_boot() {
 
 server_starts_at_boot || rex server install
 
+# Claude Code learns Rex's commands from a skill, and is told at the
+# start of each session which pane it is in. The skill is a pointer to
+# the guide the installed rex prints, so it stays current by itself. The
+# line that starts it is written into Claude Code's settings, which
+# orchard already carries, and does nothing on a machine without rex.
+rex skill setup --agent claude >/dev/null
+
 # A change to the keys arrives as a new init.lua, which a running server
 # does not read again until told to. Reloading leaves its sessions as
 # they are; the server is never restarted here, since that would end
