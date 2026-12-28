@@ -5,6 +5,11 @@
 # the window its earlier name back when the command ends. The window is
 # only named for a program that has it to itself: beside other panes,
 # or outside Rex, the command just runs.
+#
+# The command takes this script's place rather than running under it,
+# so Rex sees the command itself as the program in front. Its keys
+# (init.lua hands Ctrl+J and Ctrl+K to gitspine) depend on that. The
+# name is given back by a watcher left behind for when the command ends.
 set -uo pipefail
 
 name_while_running=$1
@@ -38,6 +43,16 @@ fi
 
 earlier_name=$(jq -r '.name' <<<"$window")
 rex window rename "$name_while_running" >/dev/null 2>&1
-trap give_the_window_its_earlier_name_back EXIT
 
-"$@"
+give_the_name_back_when_this_process_ends() {
+  local this_process=$$
+  export -f this_window name_of_this_window give_the_window_its_earlier_name_back
+  export name_while_running earlier_name
+  setsid bash -c '
+    tail --pid="$1" -f /dev/null
+    give_the_window_its_earlier_name_back
+  ' watcher "$this_process" </dev/null >/dev/null 2>&1 &
+}
+
+give_the_name_back_when_this_process_ends
+exec "$@"
