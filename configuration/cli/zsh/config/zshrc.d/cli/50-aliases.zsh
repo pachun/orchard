@@ -1,7 +1,6 @@
 alias e=exit
 alias c=clear
 alias vim=nvim
-alias x=gitspine
 alias p='git push origin $(git rev-parse --abbrev-ref HEAD)'
 alias gs="git status"
 alias gl="git log"
@@ -12,6 +11,17 @@ alias wip="git add .; git commit -am 'wip' --no-verify"
 alias lanip="ip addr | grep 'inet ' | grep -v '127.0.0.1' | awk '{print \$2}' | cut -d/ -f1"
 alias tls="tmux ls"
 alias open="xdg-open"
+
+function x {
+  local project_directory="${$(git rev-parse --show-toplevel 2>/dev/null):-$PWD}"
+  local project="${project_directory:t}"
+
+  if (( $+commands[with-rex-window-named] )); then
+    with-rex-window-named "$project git" gitspine "$@"
+  else
+    gitspine "$@"
+  fi
+}
 
 function keep {
   if [[ -z "$1" ]]; then

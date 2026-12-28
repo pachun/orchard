@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Usage: with-rex-window-named NAME COMMAND [ARGUMENT...]
+#
+# Runs the command with the Rex window it is in named NAME, and gives
+# the window its earlier name back when the command ends. The window is
+# only named for a program that has it to itself: beside other panes,
+# or outside Rex, the command just runs.
+set -uo pipefail
+
+name_while_running=$1
+shift
+
+this_window() {
+  rex window ls --json 2>/dev/null | jq -c --arg pane "$REX_BLOCK" '
+    .windows[]
+    | {name: .label, panes: [.layers[].blocks[].block_id]}
+    | select(.panes | index($pane))'
+}
+
+this_window_has_one_pane() {
+  [ "$(jq '.panes | length' <<<"$window")" = 1 ]
+}
+
+name_of_this_window() {
+  this_window | jq -r '.name'
+}
+
+give_the_window_its_earlier_name_back() {
+  [ "$(name_of_this_window)" = "$name_while_running" ] || return 0
+  rex window rename "$earlier_name" >/dev/null 2>&1
+}
+
+window=$([ -n "${REX_BLOCK:-}" ] && this_window)
+
+if [ -z "$window" ] || ! this_window_has_one_pane; then
+  exec "$@"
+fi
+
+earlier_name=$(jq -r '.name' <<<"$window")
+rex window rename "$name_while_running" >/dev/null 2>&1
+trap give_the_window_its_earlier_name_back EXIT
+
+"$@"
