@@ -125,6 +125,54 @@ Ask before downloading and restarting, including on launch/foreground.
 Use warm, personal, unpressured wording with clear restart and defer
 choices; see the setup reference for the full policy.
 
+## Jest tests tell the story in plain `async`/`await`
+
+A test reads like the production code it exercises: `async`, `await`,
+and ordinary `try`/`catch`. Every line in it either sets up something
+the assertion depends on or is the assertion. A line that could be
+deleted with the test still failing and passing for the same reasons
+does not belong.
+
+- **A bare `jest.spyOn(thing, "method")` is the default.** Add an
+  implementation only when the test needs the method to behave
+  differently. Never `.mockResolvedValue(undefined)` or any other
+  return value the test doesn't depend on.
+- **`mockImplementation` over the value shorthands.** When the method
+  must do something, write what it does:
+  `.mockImplementation(async () => { throw new Error("…") })`, not
+  `.mockRejectedValue(new Error("…"))`. The same goes for
+  `mockResolvedValue` and `mockReturnValue`.
+- **No `beforeEach(() => jest.clearAllMocks())`**, and no `mockClear`
+  or `mockReset` added out of habit. Add one only when a test fails
+  without it.
+- **No `.resolves` or `.rejects`.** `await` the call and assert on what
+  comes back.
+- **Assert what the title says.** A test titled "does not report an
+  error" must not assert `resolves.toBeUndefined()`; that passes for
+  the right reason but tells the reader something else. To show that an
+  async call does not throw, `await` it inside a `try` and fail in the
+  `catch`:
+
+  ```
+  try {
+    await openLink("https://example.com")
+  } catch {
+    throw new Error("openLink let the error through")
+  }
+  ```
+
+  `expect(async () => { … }).not.toThrow()` cannot fail: `toThrow` only
+  sees an error thrown before the function returns, and an async
+  function returns its promise first.
+- **Title the test by the outcome that matters**, in the words Nick
+  would use ("does not report an error"), not by what the code does to
+  get there ("carries on without an error").
+
+When code deliberately does something that looks wrong, such as
+ignoring an error, say why in the code: name the thing for the reason
+(`ignoreTheFailureIosReportsAfterTheLinkOpened`) and let the `describe`
+carry the circumstance.
+
 ## Functional & immutable
 
 - **Function components only.** Never class components.
