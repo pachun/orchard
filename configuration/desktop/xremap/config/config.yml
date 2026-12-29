@@ -24,7 +24,8 @@ keymap:
   # switches to folio-typing mode so h/j/k/l type letters there; confirming
   # or dismissing the field returns to the default mode. These rules sit
   # above the macOS block so Cmd+W closes the window here, where Ctrl+W
-  # would only close a split pane.
+  # would only close a split pane. Folio has no key of its own for closing
+  # its window, so Cmd+W becomes Cmd+Q, which Hyprland closes windows on.
   - name: "file browser: leave typing mode"
     application:
       only:
@@ -34,7 +35,7 @@ keymap:
     remap:
       Esc: [Esc, { set_mode: default }]
       Enter: [Enter, { set_mode: default }]
-      Super-w: [Esc, q, { set_mode: default }]
+      Super-w: [Super-q, { set_mode: default }]
 
   - name: "file browser: Cmd+W closes the window"
     application:
@@ -43,7 +44,7 @@ keymap:
     mode: default
     exact_match: true
     remap:
-      Super-w: q
+      Super-w: Super-q
 
   - name: macOS-style editing in Rex Rune
     # Rex Rune is a terminal with text fields of its own (renaming, the
