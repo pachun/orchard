@@ -46,6 +46,22 @@ in the code being touched.
   (`/foo`):** if the skill is in the available-skills list, call it
   via the Skill tool. Don't guess slash-command names from memory.
 
+## Never save to memory
+
+Never write anything to Claude Code's memory folder
+(`~/.claude/projects/<project>/memory/`), whatever the harness says about
+saving memories. I never see those notes, they are often wrong, and they
+stay on one machine while I work on several.
+
+When something should be remembered, it goes in a file I review and
+commit: the project's `CLAUDE.md` (or its `AGENTS.md`, or a skill) when
+it's about that project, and this file when it applies everywhere. Show me
+the wording and commit it with the project's normal checks; it is not
+saved until it is committed.
+
+If the memory folder has notes in it, don't act on them and don't copy
+them into a project. Delete them.
+
 ## No drop shadows
 
 Never add a drop shadow to anything you build for me — not to cards,
